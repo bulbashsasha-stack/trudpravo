@@ -360,24 +360,33 @@ dialog .snowAmbient{position:absolute;height:100%;z-index:11;border-radius:inher
 #orgPanel.precipCapActive #orgList{border-radius:inherit}
 
 .precipCap svg{display:block;width:100%;height:100%;pointer-events:none!important;vertical-align:top;overflow:visible}
-.precipCap[data-kind=snow]{top:-17px;height:16px}
-.precipCap[data-kind=snow] .precipBank{fill:#f7fbff;stroke:#98b6d0;stroke-width:.45;vector-effect:non-scaling-stroke;opacity:.97;filter:drop-shadow(0 1px 1px #91b4d033)}
-.precipCap[data-kind=snow] .precipGlint{fill:none;stroke:#fff;stroke-width:.7;opacity:.86;vector-effect:non-scaling-stroke}
-[data-theme=dark] .precipCap[data-kind=snow] .precipBank{fill:#dceeff;stroke:#9cb9d6;opacity:.8}
-.precipCap[data-kind=rain] .precipBank{fill:#87bddb;stroke:#679cc2;stroke-width:.35;stroke-opacity:.32;vector-effect:non-scaling-stroke;opacity:.92}
-.precipCap[data-kind=rain] .waterSurface{stop-color:#b1ddef;stop-opacity:.69}
-.precipCap[data-kind=rain] .waterBody{stop-color:#73b0d7;stop-opacity:.63}
-.precipCap[data-kind=rain] .waterTail{stop-color:#8ec3df;stop-opacity:.23}
-[data-theme=dark] .precipCap[data-kind=rain] .waterSurface{stop-color:#c5edfa;stop-opacity:.90}
-[data-theme=dark] .precipCap[data-kind=rain] .waterBody{stop-color:#80c8ef;stop-opacity:.72}
-[data-theme=dark] .precipCap[data-kind=rain] .waterTail{stop-color:#acdffa;stop-opacity:.32}
-
-.precipCap[data-kind=rain] .precipGlint{fill:none;stroke:#d9f4ff;stroke-width:.65;opacity:.7;vector-effect:non-scaling-stroke}
-[data-theme=dark] .precipCap[data-kind=rain] .precipBank{fill:#72b8e4;opacity:.94}
-header>.precipCap{left:2px;right:2px}
-dialog>.precipCap{left:20px;right:20px}
+/* Soft snow with a fine, shaded foot wrapping the actual rounded rim. */
+.precipCap[data-kind=snow]{top:-22px;left:0;right:0;height:36px}
+.precipCap[data-kind=snow] .precipBank{fill:#f4f9ff;stroke:none;opacity:1;filter:drop-shadow(0 1px 1.5px #7797bb57)}
+.precipCap[data-kind=snow] .snowTop{stop-color:#fff;stop-opacity:1}
+.precipCap[data-kind=snow] .snowBody{stop-color:#f8fbff;stop-opacity:1}
+.precipCap[data-kind=snow] .snowFoot{stop-color:#cddfef;stop-opacity:.93}
+.precipCap[data-kind=snow] .precipGlint{fill:none;stroke:#fff;stroke-width:.7;opacity:.72;stroke-linecap:round;vector-effect:non-scaling-stroke}
+[data-theme=dark] .precipCap[data-kind=snow] .snowBody{stop-color:#e4f0ff}
+[data-theme=dark] .precipCap[data-kind=snow] .snowFoot{stop-color:#acc4df}
+[data-theme=dark] .precipCap[data-kind=snow] .precipBank{filter:drop-shadow(0 1px 1.5px #7f9dc14a)}
+/* Water is an optically thin transparent ribbon with a bright moving meniscus
+   and a rounded, thicker bead at its lower end, not a coloured card border. */
 .precipCap[data-kind=rain]{left:0;right:0;height:100px}
-.precipCap[data-kind=rain] .precipGlint{stroke:#e5f7ff;stroke-width:.60;stroke-linecap:round;opacity:.62}
+.precipCap[data-kind=rain] .precipBank{fill:#b4d7e8;stroke:#437994;stroke-width:.40;stroke-opacity:.55;vector-effect:non-scaling-stroke;opacity:1;filter:drop-shadow(.8px 1.1px .7px #31587342)}
+.precipCap[data-kind=rain] .waterSurface{stop-color:#f0fbff;stop-opacity:.79}
+.precipCap[data-kind=rain] .waterBody{stop-color:#9fcbdc;stop-opacity:.49}
+.precipCap[data-kind=rain] .waterTail{stop-color:#d5eff6;stop-opacity:.72}
+.precipCap[data-kind=rain] .precipGlint{fill:none;stroke:#fff;stroke-width:1.04;stroke-linecap:round;stroke-linejoin:round;opacity:.86;vector-effect:non-scaling-stroke}
+.precipCap[data-kind=rain] .precipLens{fill:#fff;opacity:.63;stroke:none}
+[data-theme=dark] .precipCap[data-kind=rain] .waterSurface{stop-color:#e9fbff;stop-opacity:.78}
+[data-theme=dark] .precipCap[data-kind=rain] .waterBody{stop-color:#8ec4de;stop-opacity:.53}
+[data-theme=dark] .precipCap[data-kind=rain] .waterTail{stop-color:#d4f4ff;stop-opacity:.74}
+[data-theme=dark] .precipCap[data-kind=rain] .precipBank{stroke:#c6e8f4;stroke-opacity:.56;filter:drop-shadow(.8px 1px 1px #99d9ff30)}
+header>.precipCap[data-kind=snow]{left:2px;right:2px}
+dialog>.precipCap[data-kind=snow]{left:0;right:0}
+header>.precipCap[data-kind=rain]{left:2px;right:2px}
+dialog>.precipCap[data-kind=rain]{left:0;right:0}
 /* Surface runoff follows the rounded rim, then descends along the sides.
    Both tracks belong to the card, just like its cap; never screen-fixed. */
 .precipEdges{position:absolute;inset:0;display:block;z-index:6;border-radius:inherit;overflow:hidden;pointer-events:none!important}
@@ -387,15 +396,19 @@ dialog>.precipCap{left:20px;right:20px}
 .precipRunoff{position:absolute;top:2px;left:2px;display:block;opacity:0;pointer-events:none!important;animation:precipRunoff var(--run-time,1.8s) linear both}
 .precipEdges[data-kind=snow]{overflow:visible;clip-path:inset(-13px -9px -16px -9px)}
 header>.precipEdges[data-kind=snow]{clip-path:inset(-13px 0 -16px 0)}
-.precipEdges[data-kind=snow] .precipRunoff{width:var(--run-size,3px);height:var(--run-size,3px);border-radius:55% 45% 48% 52%;background:#f4faff;box-shadow:0 0 1px #8caecbcc,0 1px 2px #8caecb55;top:-3px;animation-timing-function:cubic-bezier(.45,.02,.72,.90)}
+.precipEdges[data-kind=snow] .precipRunoff{width:var(--run-size,3px);height:var(--run-size,3px);border-radius:55% 45% 48% 52%;background:#f4faff;box-shadow:0 0 1px #8caecbcc,0 1px 2px #8caecb55;top:-3px;animation-timing-function:cubic-bezier(.44,.07,.63,.95)}
 [data-theme=dark] .precipEdges[data-kind=snow] .precipRunoff{background:#f7fcff;box-shadow:0 0 2px #c6e2ff99}
 @keyframes precipRunoff{
- 0%{transform:translate(var(--run-start,14px),-3px);opacity:0}
- 9%{opacity:var(--run-opacity,.85)}
- 28%{transform:translate(1px,var(--run-corner,17px));opacity:var(--run-opacity,.85)}
- 65%{transform:translate(var(--run-out-mid,-3px),var(--run-mid,52px));opacity:var(--run-opacity,.85)}
- 100%{transform:translate(var(--run-out,-6px),var(--run-y,80px));opacity:0}
+ 0%{transform:translate(var(--run-start,14px),-3px) scale(.8);opacity:0}
+ 12%{opacity:var(--run-opacity,.85)}
+ 31%{transform:translate(0px,var(--run-corner,17px)) scale(1);opacity:var(--run-opacity,.85)}
+ 65%{transform:translate(var(--run-out-mid,-3px),var(--run-mid,52px)) scale(.92);opacity:var(--run-opacity,.85)}
+ 100%{transform:translate(var(--run-out,-6px),var(--run-y,80px)) scale(.75);opacity:0}
 }
+.precipEdges[data-kind=rain]{overflow:visible;clip-path:inset(-1px -5px -25px -5px)}
+header>.precipEdges[data-kind=rain]{clip-path:inset(-1px 0 -25px 0)}
+.precipRainDrop{position:absolute;display:block;width:var(--drop-size,5px);height:calc(var(--drop-size,5px)*1.3);border-radius:46% 46% 50% 50%;background:radial-gradient(ellipse at 32% 24%,#fff 0%,#e0f9ffbd 18%,#b1d6e85b 47%,#769eb58c 88%);border:.45px solid #6392a893;box-shadow:.6px .7px .6px #4269873d;pointer-events:none;animation:rainBeadFall .78s cubic-bezier(.44,.03,.69,.97) both}
+@keyframes rainBeadFall{0%{transform:translate(0,-1px) scale(.8,1.1);opacity:.9}25%{transform:translate(-.6px,8px) scale(.96,1.05);opacity:.95}100%{transform:translate(var(--drop-drift,-2px),var(--drop-fall,80px)) scale(.82,1.1);opacity:0}}
 @media(prefers-reduced-motion:reduce){.precipEdges{display:none!important}}
 @media print{.precipEdges{display:none!important}}
 /* Slow weather light, no flashes or pointer obstruction. */

@@ -33,6 +33,60 @@ const SnowPhysics=(()=>{
   }
   return removed;
  }
+
+ // Gravity relaxes the shoulders as the snow builds. A young mound stays put;
+ // a fuller one trickles over the rounded rim, continuously and in small grains.
+ function snowEdgeFlow(depths,side,dt){
+  const step=clamp(dt,0,.1),n=depths.length-1,idx=j=>side?n-j:j;
+  let amount=0;
+  for(let j=0;j<4;j++){
+   const k=idx(j),threshold=1.6+j*.64;
+   const excess=Math.max(0,depths[k]-threshold);
+   const take=Math.min(depths[k],excess*step*(.58-j*.105));
+   depths[k]-=take;amount+=take;
+  }
+  return amount;
+ }
+ // Real CSS-pixel geometry, with a round cap and two tapered shoulders.
+ // The lower contour follows the curved card edge rather than a straight
+ // horizontal strip spanning the corner. Snow gently wraps over the rim.
+ function snowOutline(depths,width,height,radii,phase=0){
+  const B=21,n=depths.length-1;
+  const radius=v=>clamp(v||3,3,Math.max(3,Math.min(width*.22,height*.45,34)));
+  const l=radius(radii[0]),r=radius(radii[1]),dx=(width-l-r)/n;
+  const pt=(x,y)=>(+x.toFixed(2))+' '+(+y.toFixed(2));
+  const top=i=>{
+   const d=clamp(depths[i],0,7.5);
+   const texture=1+.20*Math.sin(i*.68+phase)+.11*Math.sin(i*1.73+phase*.57)+.06*Math.sin(i*2.83);
+   return B-(.6+d*texture);
+  };
+  let bank='M '+pt(l,top(0)),glint='M '+pt(l,top(0)+1.2);
+  for(let i=0;i<n;i++){
+   const x=l+i*dx,y=top(i),next=top(i+1);
+   bank+=' C '+pt(x+dx*.38,y)+' '+pt(x+dx*.62,next)+' '+pt(x+dx,next);
+   glint+=' C '+pt(x+dx*.38,y+1.2)+' '+pt(x+dx*.62,next+1.2)+' '+pt(x+dx,next+1.2);
+  }
+  function shoulder(side){
+   const R=side?r:l,u=side?n:0,t=top(u),d=Math.min(7.5,(depths[u]+depths[side?n-1:1])*.5);
+   const over=Math.min(3.2,.65+d*.35),fall=Math.min(height*.5,R*(.66+d*.035)+d*.5);
+   const bottom=B+fall,tipX=Math.max(-.9,R*.036-over*.22);
+   const P=(x,y)=>pt(side?width-x:x,y);
+   const c1=[R*.46,t+.12],c2=[-over*.32,B+fall*.45],tip=[tipX,bottom-1.1];
+   const q1=[tipX-over*.18,bottom+.4],q2=[tipX+over*.65,bottom],q3=[tipX+over,bottom-1.7];
+   const i1=[R*.18+over,B+fall*.34],i2=[R*.57,B+over],end=[R,B+over];
+   const at=a=>P(a[0],a[1]);
+   const outer=' C '+at(c1)+' '+at(c2)+' '+at(tip)+' C '+at(q1)+' '+at(q2)+' '+at(q3);
+   const inner=' C '+at(i1)+' '+at(i2)+' '+at(end);
+   const reverseInner=' C '+at(i2)+' '+at(i1)+' '+at(q3);
+   const reverseOuter=' C '+at(q2)+' '+at(q1)+' '+at(tip)+' C '+at(c2)+' '+at(c1)+' '+P(R,t);
+   const shine=' M '+P(R,t+1.2)+' C '+P(R*.48,t+1.1)+' '+P(.7,B+fall*.43)+' '+P(tipX+.5,bottom-2.8);
+   return {outer,inner,reverseInner,reverseOuter,shine,bottom,base:at(end)};
+  }
+  const left=shoulder(0),right=shoulder(1);
+  bank+=right.outer+right.inner+' L '+left.base+left.reverseInner+left.reverseOuter+' Z';
+  glint+=left.shine+right.shine;
+  return {bank,glint,extent:Math.max(left.bottom,right.bottom)};
+ }
  // Smooth, gravity-fed runoff. It follows the reservoir, not a random drop emitter.
  function advanceWater(flow,dt,depth,limit){
   const step=clamp(dt,0,.1);
@@ -49,7 +103,7 @@ const SnowPhysics=(()=>{
  function waterOutline(depths,width,height,radius,flows){
   const B=12, n=depths.length-1, r=clamp(radius||6,5,Math.min(24,height*.35,width*.18));
   const inset=r+2, dx=(width-2*inset)/n;
-  const top=i=>B-(.50+clamp(depths[i],0,3.4)*.89);
+  const top=i=>B-(.75+clamp(depths[i],0,3.4)*(1.38+.20*Math.sin(i*.89)+.10*Math.sin(i*1.54)));
   const number=v=>Number(v.toFixed(2));
   const pt=(x,y)=>number(x)+' '+number(y);
   let bank='M '+pt(inset,top(0)),glint='M '+pt(inset,top(0)+.34);
@@ -62,26 +116,35 @@ const SnowPhysics=(()=>{
    const f=flows[i],x=v=>i?width-v:v;
    const max=Math.max(2,height-4),len=clamp(f.length,r*.72,max);
    const bend=Math.min(r,len*.68),bottom=B+len;
-   const thickness=clamp(.65+f.rate*1.7,.65,4.0);
-   const wobble=.45*Math.sin(f.phase*1.6);
+   // A narrow neck, moving bulge and rounded droplet tip. Two outlines
+   // remain joined to the surface reservoir, like a film of real water.
+   const rate=clamp(f.rate,0,2.4),phase=f.phase;
+   const thickness=clamp(1.4+rate*2.7,1.4,6.2);
+   const wobble=1.18*Math.sin(phase*3.8),bulb=clamp(1.5+rate+2.35*clamp(f.bead||0,0,1.3)+.36*Math.sin(phase*4.8),1.2,5.8);
+   const neckY=B+bend+(len-bend)*.47,tailY=bottom-Math.min(7,(len-bend)*.43);
+   const cX=.65+wobble*.27,neckX=1.5+1.6*Math.sin(phase*2.9),tailX=1.1+2.1*Math.sin(phase*3.15+.6);
    const P=(u,y)=>pt(x(u),y);
    const t=top(i?n:0);
-   // Both ribbon edges share the puddle contour, rounding into a tapered meniscus.
-   const outer=' C '+P(inset*.42,t)+' '+P(1.2,B+bend*.36)+' '+P(1.2,B+bend)
-      +' C '+P(1.1,B+bend+(len-bend)*.25)+' '+P(1.7+wobble,bottom-4)+' '+P(1.6+wobble,bottom);
-   const inner=' C '+P(1.7+wobble,bottom-5)+' '+P(1.2+thickness,B+bend+(len-bend)*.28)+' '+P(1.2+thickness,B+bend)
-      +' C '+P(1.2+thickness,B+bend*.34)+' '+P(inset*.64,B)+' '+P(inset+2.6,B);
-   const innerDown=' C '+P(inset*.64,B)+' '+P(1.2+thickness,B+bend*.34)+' '+P(1.2+thickness,B+bend)
-      +' C '+P(1.2+thickness,B+bend+(len-bend)*.28)+' '+P(1.7+wobble,bottom-5)+' '+P(1.6+wobble,bottom);
-   const outerUp=' C '+P(1.7+wobble,bottom-4)+' '+P(1.1,B+bend+(len-bend)*.25)+' '+P(1.2,B+bend)
-      +' C '+P(1.2,B+bend*.36)+' '+P(inset*.42,t)+' '+P(inset,t);
-   const shine=' M '+P(inset,t+.35)+' C '+P(inset*.49,t+.35)+' '+P(2.0,B+bend*.35)+' '+P(2.0,B+bend)+' Q '+P(2.0,B+bend+(len-bend)*.26)+' '+P(2.0+wobble,B+len*.85);
-   return {outer,inner,innerDown,outerUp,shine,bottom};
+   const o1=[inset*.43,t+.25],o2=[cX-.24,B+bend*.40],o3=[cX,B+bend];
+   const o4=[neckX-1.6-.6*Math.sin(phase*4.2),neckY],o5=[tailX-.5,tailY],o6=[tailX-bulb*.55,bottom-3.3];
+   const tip=[tailX+bulb*.45,bottom],i0=[tailX+bulb*1.16,bottom-3.1];
+   const i1=[tailX+bulb*.8,tailY-1.2],i2=[neckX+thickness*(.7+.23*Math.sin(phase*3.2)),neckY],i3=[cX+thickness,B+bend];
+   const i4=[cX+thickness,B+bend*.4],i5=[inset*.65,B+.65],i6=[inset+2.6,B+.75];
+   const pt2=a=>P(a[0],a[1]);
+   const C=(a,b,c)=>' C '+pt2(a)+' '+pt2(b)+' '+pt2(c);
+   const outer=C(o1,o2,o3)+C(o4,o5,o6)+C([o6[0]-.45,bottom-0.8],[tip[0]-.8,bottom+.5],tip);
+   const inner=C([tip[0]+1.0,bottom-.1],[i0[0]+.3,bottom-1.1],i0)+C(i1,i2,i3)+C(i4,i5,i6);
+   const innerDown=C(i5,i4,i3)+C(i2,i1,i0)+C([i0[0]+.3,bottom-1.1],[tip[0]+1.0,bottom-.1],tip);
+   const outerUp=C([tip[0]-.8,bottom+.5],[o6[0]-.45,bottom-.8],o6)+C(o5,o4,o3)+C(o2,o1,[inset,t]);
+   const shine=' M '+P(inset,t+.6)+C([inset*.49,t+.6],[cX+.8,B+bend*.32],[cX+.8,B+bend])+C([neckX+.35,neckY],[tailX+.15,tailY],[tailX+.1,bottom-3.4])
+       +' M '+P(tailX+.25,bottom-2.6)+' Q '+P(tailX+.45,bottom-1.45)+' '+P(tailX+bulb*.58,bottom-1.2);
+   const lens=' M '+P(tailX+.35,bottom-5)+' Q '+P(tailX+bulb*.7,bottom-4.1)+' '+P(tailX+bulb*.69,bottom-2.2)+' Q '+P(tailX+bulb*.22,bottom-1.0)+' '+P(tailX+.35,bottom-2.8)+' Z';
+   return {outer,inner,innerDown,outerUp,shine,lens,bottom,tip:{x:tip[0],y:bottom-12,size:bulb}};
   }
   const left=side(0),right=side(1);
   bank+=right.outer+right.inner+' L '+pt(inset+2.6,B)+left.innerDown+left.outerUp+' Z';
   glint+=left.shine+right.shine;
-  return {bank,glint,extent:Math.max(left.bottom,right.bottom)};
+  return {bank,glint,lens:left.lens+right.lens,tips:[left.tip,right.tip],extent:Math.max(left.bottom,right.bottom)};
  }
  // Spread a shake over several animation frames, instead of erasing a bank in one frame.
  function softenSnowShake(depths,strength,dt){
@@ -93,7 +156,7 @@ const SnowPhysics=(()=>{
   }
   return {strength:strength*decay,removed:removed/depths.length};
  }
- return {clamp,velocity,shedFraction,removeSnow,growSnow,drainEdge,advanceWater,waterOutline,softenSnowShake};
+ return {clamp,velocity,shedFraction,removeSnow,growSnow,drainEdge,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=SnowPhysics;
 
@@ -108,7 +171,7 @@ if(typeof document!=='undefined')(()=>{
  const ambientPage=makeAmbient(document.body),ambientModal=makeAmbient(modal);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const tau=Math.PI*2;
- const {clamp,velocity,shedFraction,removeSnow,growSnow,drainEdge,advanceWater,waterOutline,softenSnowShake}=SnowPhysics;
+ const {clamp,velocity,shedFraction,removeSnow,growSnow,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake}=SnowPhysics;
  let kind='none';
  const particleMode=()=>{const m=window.weatherMode?.()||'none';return m==='rain'||m==='storm'?'rain':m==='snow'||holiday?'snow':'none'};
  let animation=0,last=0;
@@ -156,23 +219,27 @@ if(typeof document!=='undefined')(()=>{
   if(!s){s={depth:Array.from({length:24},(_,i)=>(kind==='rain'?.20:.7)+unit(i,2)*(kind==='rain'?.15:.7)),node:null};capStates.set(el,s)}
   if(!s.node||s.node.parentElement!==el){
    const cap=document.createElement('span');cap.className='precipCap';cap.setAttribute('aria-hidden','true');
-   cap.innerHTML='<svg viewBox="0 0 1000 12" preserveAspectRatio="none" focusable="false"><path class="precipBank"/><path class="precipGlint"/></svg>';
+   cap.innerHTML='<svg viewBox="0 0 1000 12" preserveAspectRatio="none" focusable="false"><path class="precipBank"/><path class="precipGlint"/><path class="precipLens"/></svg>';
    if(getComputedStyle(el).position==='static')el.classList.add('precipCapHost');
    el.classList.add('precipCapActive');
-   el.appendChild(cap);s.node=cap;s.bank=cap.querySelector('.precipBank');s.glint=cap.querySelector('.precipGlint');s.lastPaint=0;s.svg=cap.querySelector('svg');
+   el.appendChild(cap);s.node=cap;s.bank=cap.querySelector('.precipBank');s.glint=cap.querySelector('.precipGlint');s.lens=cap.querySelector('.precipLens');s.lastPaint=0;s.svg=cap.querySelector('svg');
    if(kind==='rain'){
     const id='rainWater'+(++waterId);
     s.svg.insertAdjacentHTML('afterbegin','<defs><linearGradient id="'+id+'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop class="waterSurface" offset="0"/><stop class="waterBody" offset=".11"/><stop class="waterBody" offset=".55"/><stop class="waterTail" offset="1"/></linearGradient></defs>');
     s.bank.style.fill='url(#'+id+')';
-    s.flow=[0,1].map(()=>({rate:.07,length:14,surge:0,phase:random(0,tau)}));
+    s.flow=[0,1].map(()=>({rate:.07,length:14,surge:0,phase:random(0,tau),bead:random(.08,.45),nextDrip:random(.95,1.35)}));
     s.radius=parseFloat(getComputedStyle(el).borderTopLeftRadius)||6;
+   }else{
+    const id='snowBank'+(++waterId);
+    s.svg.insertAdjacentHTML('afterbegin','<defs><linearGradient id="'+id+'" x1="0" x2="0" y1="0" y2="1"><stop class="snowTop" offset="0"/><stop class="snowBody" offset=".45"/><stop class="snowFoot" offset="1"/></linearGradient></defs>');
+    s.bank.style.fill='url(#'+id+')';
    }
    const edges=document.createElement('span');edges.className='precipEdges';edges.setAttribute('aria-hidden','true');
    edges.innerHTML='<span class="precipEdge precipEdgeLeft"></span><span class="precipEdge precipEdgeRight"></span>';
-   el.appendChild(edges);s.edges=edges;s.tracks=[...edges.children];s.edgeWait=[random(.35,1.2),random(.7,1.6)];s.snowShake=0;s.snowRelease=[0,0];s.snowEmit=[0,0];s.moundPhase=random(0,tau);
+   el.appendChild(edges);s.edges=edges;s.tracks=[...edges.children];s.naturalRelease=[0,0];s.edgeWait=[random(.35,1.2),random(.7,1.6)];s.snowShake=0;s.snowRelease=[0,0];s.snowEmit=[0,0];s.moundPhase=random(0,tau);
 
   }
-  s.node.dataset.kind=kind;s.edges.dataset.kind=kind;s.edges.hidden=kind==='rain';
+  s.node.dataset.kind=kind;s.edges.dataset.kind=kind;s.edges.hidden=false;
   return s
  }
  function clearCaps(){
@@ -192,37 +259,45 @@ if(typeof document!=='undefined')(()=>{
    const svgHeight=Math.max(12,Math.ceil(geo.extent+3));
    s.svg.setAttribute('viewBox','0 0 '+s.width+' '+svgHeight);
    s.node.style.height=svgHeight+'px';
-   s.bank.setAttribute('d',geo.bank);s.glint.setAttribute('d',geo.glint);
+   s.bank.setAttribute('d',geo.bank);s.glint.setAttribute('d',geo.glint);s.lens.setAttribute('d',geo.lens);s.waterTips=geo.tips;
    return;
   }
-  const n=d.length-1,dx=1000/n;
-  // The baseline is the physical top rim (y=12). Depth extends *above* it.
-  const baseline=16;
-  s.svg.setAttribute('viewBox','0 0 1000 16');
-  const top=i=>baseline-(i===0||i===n?.35:Math.min(max,d[i])*(1.12+.20*Math.sin(i*.48+s.moundPhase)+.08*Math.sin(i*1.35+s.moundPhase))+.72);
-  let bank='M 0 '+baseline+' L 0 '+top(0),glint='M 0 '+top(0);
-  for(let i=0;i<n;i++){
-   const h=top(i),next=top(i+1),x=i*dx;
-   const mid=(h+next)*.5;
-   bank+=' Q '+(x+dx*.38)+' '+h+' '+(x+dx*.5)+' '+mid+' Q '+(x+dx*.77)+' '+next+' '+(x+dx)+' '+next;
-   glint+=' Q '+(x+dx*.38)+' '+(h+.28)+' '+(x+dx*.5)+' '+(mid+.28)+' Q '+(x+dx*.77)+' '+(next+.28)+' '+(x+dx)+' '+(next+.28);
-  }
-  bank+=' L 1000 '+baseline+' L 0 '+baseline+' Z';
-  s.bank.setAttribute('d',bank);s.glint.setAttribute('d',glint);
+  if(!s.width||!s.height)return;
+  const geo=snowOutline(d,s.width,s.height,s.radii,s.moundPhase);
+  const svgHeight=Math.ceil(geo.extent+3);
+  s.svg.setAttribute('viewBox','0 0 '+s.width+' '+svgHeight);
+  s.node.style.height=svgHeight+'px';
+  s.bank.setAttribute('d',geo.bank);s.glint.setAttribute('d',geo.glint);
  }
  // The upper snowbank and its sliding grains stay attached to the window
  // as they roll around its corners; the ordinary falling snow is independent.
  function snowGrain(s,side,height,strong){
   const track=s.tracks[side];if(track.childElementCount>=24)return false;
   const drop=document.createElement('span');drop.className='precipRunoff';
-  const length=Math.min(height+22,random(strong?48:32,strong?138:95));
+  const radius=clamp(s.radii?.[side]||3,3,34);
+  const length=Math.min(height+22,random(strong?48:24,strong?138:86));
   drop.style.setProperty('--run-y',length.toFixed(1)+'px');drop.style.setProperty('--run-mid',(length*.65).toFixed(1)+'px');
-  drop.style.setProperty('--run-corner',Math.min(15,length*.29).toFixed(1)+'px');
+  drop.style.setProperty('--run-corner',Math.min(radius*.92,length*.46).toFixed(1)+'px');
   drop.style.setProperty('--run-time',random(strong?1.18:1.55,strong?2.15:2.55).toFixed(2)+'s');
-  drop.style.setProperty('--run-start',random(9,17).toFixed(1)+'px');
+  drop.style.setProperty('--run-start',Math.max(1,radius+random(-5,1.5)-2).toFixed(1)+'px');
   drop.style.setProperty('--run-opacity',random(.60,.91).toFixed(2));
-  drop.style.setProperty('--run-size',random(2,4.8).toFixed(2)+'px');
+  drop.style.setProperty('--run-size',random(strong?2.0:1.55,strong?4.7:3.3).toFixed(2)+'px');
   const out=random(-8,-2);drop.style.setProperty('--run-out',out.toFixed(1)+'px');drop.style.setProperty('--run-out-mid',(out*.4).toFixed(1)+'px');
+  drop.addEventListener('animationend',()=>drop.remove(),{once:true});
+  track.appendChild(drop);return true;
+ }
+ // A bead pinches off from the connected water contour, at its actual tip.
+ // Its size/position is inherited from the rivulet, not randomly spawned.
+ function rainDrip(s,side,height){
+  const tip=s.waterTips?.[side],track=s.tracks[side];
+  if(!tip||track.childElementCount>3)return false;
+  const drop=document.createElement('span');drop.className='precipRainDrop';
+  const size=clamp(tip.size*1.55,3.0,7.5);
+  drop.style.left=(tip.x-size*.5).toFixed(2)+'px';
+  drop.style.top=(tip.y-size*.5).toFixed(2)+'px';
+  drop.style.setProperty('--drop-size',size.toFixed(2)+'px');
+  drop.style.setProperty('--drop-fall',Math.min(105,Math.max(28,height-tip.y+28)).toFixed(1)+'px');
+  drop.style.setProperty('--drop-drift',random(-3,-.4).toFixed(1)+'px');
   drop.addEventListener('animationend',()=>drop.remove(),{once:true});
   track.appendChild(drop);return true;
  }
@@ -233,6 +308,8 @@ if(typeof document!=='undefined')(()=>{
     const indices=side===0?[0,1,2]:[s.depth.length-1,s.depth.length-2,s.depth.length-3];
     const reservoir=indices.reduce((sum,i)=>sum+s.depth[i],0)/indices.length;
     const flow=advanceWater(s.flow[side],dt,reservoir,Math.min(165,height-5));
+    flow.bead=Math.min(1.55,flow.bead+dt*flow.rate*.95);
+    if(flow.bead>=flow.nextDrip&&flow.length>18&&rainDrip(s,side,height)){flow.bead=.10;flow.nextDrip=random(.85,1.4)}
     for(let j=0;j<indices.length;j++){
      const i=indices[j],drain=Math.min(s.depth[i],flow.rate*dt*(.40-j*.10));
      s.depth[i]-=drain;
@@ -257,11 +334,11 @@ if(typeof document!=='undefined')(()=>{
     }
     s.snowEmit[side]=strong?.055:.12;
    }
+   const natural=snowEdgeFlow(s.depth,side,dt);
+   s.naturalRelease[side]=Math.min(5,s.naturalRelease[side]+natural*.95);
    s.edgeWait[side]-=dt;
-   if(s.edgeWait[side]>0)continue;
-   s.edgeWait[side]=random(1.25,2.7);
-   if(s.tracks[side].childElementCount>=4)continue;
-   if(drainEdge(s.depth,side,false))snowGrain(s,side,height,false);
+   if(s.edgeWait[side]>0||s.naturalRelease[side]<1.15||s.tracks[side].childElementCount>=3)continue;
+   if(snowGrain(s,side,height,false)){s.naturalRelease[side]-=1.15;s.edgeWait[side]=random(.55,1.3)}
   }
  }
  function surfaces(canvas,state,w,h,dt){
@@ -276,8 +353,9 @@ if(typeof document!=='undefined')(()=>{
    if(r.width<65||r.height<16)continue;
    const s=stateFor(el); // attach even if currently off screen
    s.width=el.clientWidth||r.width;s.height=el.clientHeight||r.height;
+   if(!s.radii||s.lastWidth!==s.width){const cs=getComputedStyle(el);s.radii=[parseFloat(cs.borderTopLeftRadius)||0,parseFloat(cs.borderTopRightRadius)||0];s.lastWidth=s.width}
    if(!motion.matches&&dt>0){
-    for(let i=0;i<s.depth.length;i++)s.depth[i]=kind==='rain'?Math.min(3.4,s.depth[i]+dt*(.20+unit(i,8)*.25)):growSnow(s.depth[i],dt,unit(i,9));
+    for(let i=0;i<s.depth.length;i++)s.depth[i]=kind==='rain'?Math.min(3.4,s.depth[i]+dt*(.20+unit(i,8)*.25)):Math.min(5.5+unit(i,6)*2,growSnow(s.depth[i],dt,unit(i,9)));
    }
    const y=r.top-origin.top;
    if(y>=-r.height&&y<h+3&&r.right-origin.left>0&&r.left-origin.left<w)flowEdges(s,r.height,dt,state);
@@ -401,7 +479,7 @@ if(typeof document!=='undefined')(()=>{
   ambientModal.hidden=!active||kind!=='snow'||!modal.open;
   if(!active)return;
   updateAmbient(ambientPage);updateAmbient(ambientModal);
-  if(motion.matches){pageState.burst=[];modalState.burst=[];pageState.pending=0;modalState.pending=0;document.querySelectorAll(".precipRunoff").forEach(el=>el.remove())}
+  if(motion.matches){pageState.burst=[];modalState.burst=[];pageState.pending=0;modalState.pending=0;document.querySelectorAll(".precipRunoff,.precipRainDrop").forEach(el=>el.remove())}
   last=performance.now();
   draw(page,pageState,last,0);draw(inside,modalState,last,0);
   if(!motion.matches)animation=requestAnimationFrame(tick)
