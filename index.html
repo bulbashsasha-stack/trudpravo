@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ТрудПраво">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<title>ТрудПраво — помощник работника</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css?v=038">
+<script defer src="rules.js?v=031"></script>
+<script defer src="preferences.js?v=032"></script>
+<script defer src="export.js?v=031"></script><script defer src="app.js?v=038"></script>
+<script defer src="organizations.js?v=031"></script>
+<script defer src="company-ui.js?v=031"></script>
+<script defer src="weather.js?v=038"></script>
+<script defer src="snow.js?v=038"></script>
+<script defer src="offline.js?v=038"></script>
+</head>
+<body>
+<header><div class="wrap top">
+<div class="brand"><img src="logo.svg" width="38" height="42" alt="">Труд<span>Право</span></div>
+<div class="right"><button class="plain" id="book" aria-label="Справочник"><i data-icon="book"></i><span>Справочник</span></button><button class="plain" id="settings" aria-label="Настройки"><i data-icon="gear"></i><span>Настройки</span></button></div>
+</div></header>
+<main class="wrap">
+<p class="betaNotice">Тестовая версия · справочная помощь, не юридическая консультация. Сервис не отправляет жалобы.</p>
+<button type="button" class="offlineInfo plain" id="offlineInfo" data-ready="no">Работа без интернета</button>
+<div id="weatherBadge" class="weatherBadge" hidden><span id="weatherBadgeText"></span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></div>
+<nav class="steps" aria-label="Этапы составления жалобы">
+<button data-step="1"><b>1</b>Ситуация</button><em></em><button data-step="2"><b>2</b>Нормы права</button><em></em><button data-step="3"><b>3</b>Жалоба</button>
+</nav>
+<div class="layout">
+<article class="card">
+<section id="s1">
+<h1 tabindex="-1">Опишите ситуацию</h1>
+<p class="intro">Расскажите, что произошло на работе. Подберём темы и доступные правовые источники, поможем составить жалобу.</p>
+<div class="regionBox"><label for="regionSelect">Страна работы</label><div class="select"><select id="regionSelect" aria-describedby="regionHint"></select><i data-icon="chev"></i></div><p class="meta" id="regionHint"></p><button id="confirmRegion" class="plain blue small" hidden></button></div>
+<div class="label"><label for="company">Название организации</label><button id="browseOrg" class="plain blue small" type="button">Список компаний</button></div>
+<div id="orgUnit">
+<div class="field"><i data-icon="building"></i><input id="company" role="combobox" aria-controls="orgList" aria-expanded="false" aria-autocomplete="list" aria-describedby="orgHelp" placeholder="Название, бренд или УНП" autocomplete="off" maxlength="260" spellcheck="false"><button id="clearOrg" type="button" class="plain" aria-label="Очистить название" hidden><i data-icon="x"></i></button></div>
+<div id="orgHelp" class="orgHint">Подсказки от двух символов. Можно вписать вручную.</div><a id="localRegistry" target="_blank" rel="noopener noreferrer" hidden>Официальный реестр страны</a>
+<div id="orgPanel" hidden>
+<div class="orgHead"><span id="orgStatus" role="status"></span><button class="plain small" id="dismissOrg" type="button" aria-label="Скрыть подсказки"><i data-icon="x"></i></button></div>
+<div id="orgList" role="listbox" aria-label="Найденные организации"></div>
+<div class="orgFoot"><button type="button" id="keepOrg" class="plain small">Ввести вручную</button><button type="button" id="askRegistry" class="plain blue small">Искать в ЕГР</button><a id="openRegistry" href="https://egr.gov.by/" target="_blank" rel="noopener noreferrer" hidden>Открыть ЕГР</a></div>
+</div>
+<div id="orgCard" hidden aria-live="polite"></div>
+</div>
+<div id="events"></div>
+<div id="dictMsg" class="notice" role="status" hidden></div>
+<button class="plain blue add" id="add"><i data-icon="plus"></i>Добавить эпизод</button>
+<div class="issue" id="warn" role="alert"></div>
+<button class="primary full" id="analyse"><i data-icon="search"></i>Подобрать нормы права</button>
+</section>
+<section id="s2" hidden>
+<h1 tabindex="-1">Подходящие нормы</h1><p class="intro" id="findIntro"></p>
+<div id="urgent"></div><div id="summary" hidden></div><div id="results"></div>
+<button class="plain blue add" id="more"><i data-icon="plus"></i>Выбрать темы вручную</button>
+<details id="extras"><summary>Уточнить обстоятельства</summary>
+<label for="place">Должность и место работы</label><input id="place" placeholder="Например, оператор станка, цех № 2">
+<label for="period">Когда это произошло</label><input id="period" placeholder="Дата или период">
+<label for="history">Предыдущие обращения и ответы</label><textarea rows="3" id="history" placeholder="К кому вы обращались и что вам ответили"></textarea>
+<label for="proof">Какие документы приложите</label><input id="proof" placeholder="Например, копии расчётных листков">
+<label for="wish">Что ещё вы просите сделать</label><textarea rows="2" id="wish" placeholder="Сформулируйте дополнительную просьбу"></textarea>
+</details>
+<div class="actions"><button class="secondary" data-go="1">Назад</button><button class="primary" id="make"><i data-icon="file"></i>Составить жалобу</button></div>
+</section>
+<section id="s3" hidden>
+<h1 tabindex="-1">Черновик жалобы</h1>
+<p class="intro">Проверьте факты и просьбы. Текст письма можно изменить прямо здесь.</p>
+<div class="label"><label for="dest">Кому адресовать</label></div>
+<div class="select"><select id="dest"><option value="inspection">В инспекцию труда</option><option value="boss">Руководителю организации</option><option value="other">Другой адресат</option></select><i data-icon="chev"></i></div>
+<div id="otherWrap" hidden><label for="other">Название органа или должность адресата</label><input id="other" placeholder="Укажите адресата"></div>
+<details id="identity"><summary>Добавить данные заявителя</summary>
+<label for="name">Фамилия, имя, отчество (если есть)</label><input id="name" autocomplete="off" placeholder="Можно вписать после скачивания">
+<label for="address">Адрес места жительства или пребывания</label><input id="address" autocomplete="off" placeholder="Индекс, город, улица, дом, квартира">
+</details>
+<div class="label"><label for="letter">Текст жалобы</label><button class="plain blue small" id="regen"><i data-icon="rotate"></i>Собрать заново</button></div>
+<p class="notice" id="old" hidden>Данные изменились. Сохраните ручные правки перед повторной сборкой.</p>
+<textarea id="letter" rows="18" spellcheck="true"></textarea>
+<p id="check" class="meta"></p>
+<div class="actions export"><button class="secondary" id="copy"><i data-icon="copy"></i>Скопировать</button><button class="primary" id="save"><i data-icon="download"></i>Скачать DOCX</button></div>
+<button class="secondary full" style="margin-top:10px" id="shareDoc" hidden><i data-icon="share"></i>Поделиться документом</button>
+<div class="last"><button data-go="2" class="plain blue">К нормам</button><button class="plain" id="print"><i data-icon="print"></i>Печать / PDF</button></div>
+</section>
+</article>
+<aside>
+<div class="tip">
+<img src="work.svg" alt="" class="drawing" width="400" height="212">
+<div class="tipBody" id="guide"></div>
+</div>
+<button class="privacy" id="privacy"><i data-icon="lock"></i><span>Как защищены ваши данные</span></button>
+</aside>
+</div>
+<footer><span>ТрудПраво · Помощник работника</span><button class="plain" id="clear"><i data-icon="trash"></i>Очистить данные</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalHead"><div class="modalTop"><h2 id="modalHead"></h2><button id="close" class="plain" aria-label="Закрыть"><i data-icon="x"></i></button></div><div id="content"></div><div id="modalBtns"></div></dialog>
+<canvas id="snowPage" class="snowLayer" aria-hidden="true" hidden></canvas><div id="toast" role="status" hidden></div><div id="printDoc"></div>
+</body></html>

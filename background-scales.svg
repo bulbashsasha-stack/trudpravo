@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 860"><defs>
+ <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#446d9f"/><stop offset=".48" stop-color="#244773"/><stop offset="1" stop-color="#102c50"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8dfa4"/><stop offset=".42" stop-color="#c59a53"/><stop offset=".75" stop-color="#a36e34"/><stop offset="1" stop-color="#e4bd7d"/></linearGradient>
+ <linearGradient id="wood" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#9d6a53"/><stop offset=".5" stop-color="#664253"/><stop offset="1" stop-color="#302d4d"/></linearGradient>
+ <linearGradient id="dish" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e9c78c"/><stop offset=".55" stop-color="#b68e59"/><stop offset="1" stop-color="#795b46"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#b5d5ff" stop-opacity=".82"/><stop offset="1" stop-color="#7ca6de" stop-opacity="0"/></radialGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#122749" flood-opacity=".28"/></filter>
+ <symbol id="scales" viewBox="0 0 450 370">
+   <g filter="url(#shadow)" stroke-linejoin="round" stroke-linecap="round">
+     <ellipse cx="225" cy="340" rx="120" ry="15" fill="#263e62" opacity=".22"/>
+     <path d="M142 324Q142 308 163 305H287Q308 308 308 324L320 337H130Z" fill="url(#navy)" stroke="#6484ab" stroke-width="2.7"/>
+     <path d="M167 306v-11q0-9 13-9h90q13 0 13 9v11Z" fill="url(#metal)" stroke="#965f29" stroke-width="1.6"/>
+     <path d="M217 286V75L201 62h48l-16 13v211Z" fill="url(#navy)" stroke="#7896be" stroke-width="2.1"/>
+     <path d="M225 278V78" stroke="#d3b06b" stroke-width="3.5"/>
+     <path d="M213 87h24M213 260h24" stroke="url(#metal)" stroke-width="8"/>
+     <circle cx="225" cy="52" r="13" fill="url(#metal)" stroke="#995f2e" stroke-width="1.7"/>
+     <path d="M69 94Q113 65 164 83L213 93Q225 95 237 93L286 83Q337 65 381 94" fill="none" stroke="#29496f" stroke-width="14"/>
+     <path d="M69 90Q113 61 164 79L213 89Q225 91 237 89L286 79Q337 61 381 90" fill="none" stroke="url(#metal)" stroke-width="7"/>
+     <circle cx="225" cy="90" r="14" fill="url(#metal)" stroke="#2d4c72" stroke-width="3"/>
+     <g stroke="#b88d53" stroke-width="3" fill="none"><path d="M105 80L55 219M105 80l50 139M105 80v139M345 80l-50 139M345 80l50 139M345 80v139"/></g>
+     <g fill="#e1c491" stroke="#9e794e" stroke-width="1.6"><circle cx="105" cy="80" r="6"/><circle cx="345" cy="80" r="6"/></g>
+     <path d="M39 219h132q-15 47-66 47t-66-47Z" fill="url(#dish)" stroke="#885f3b" stroke-width="2"/>
+     <path d="M279 219h132q-15 47-66 47t-66-47Z" fill="url(#dish)" stroke="#885f3b" stroke-width="2"/>
+     <path d="M40 219h130M280 219h130" stroke="#f3d9a8" stroke-width="5"/>
+     <path d="M56 233q48 25 96 0M296 233q48 25 96 0" fill="none" stroke="#efd0a0" stroke-opacity=".5" stroke-width="2.5"/>
+     <path d="M146 330h158" stroke="#b9ccdf" stroke-opacity=".62" stroke-width="2"/>
+   </g>
+ </symbol>
+ <symbol id="gavel" viewBox="0 0 500 350">
+  <g filter="url(#shadow)" stroke-linejoin="round" stroke-linecap="round">
+   <ellipse cx="307" cy="322" rx="118" ry="17" fill="#25324d" opacity=".20"/>
+   <path d="M194 282v20c0 25 214 25 214 0v-20Z" fill="url(#wood)" stroke="#47324d" stroke-width="2"/>
+   <ellipse cx="301" cy="282" rx="107" ry="31" fill="url(#wood)" stroke="#b48163" stroke-width="2.5"/>
+   <ellipse cx="301" cy="278" rx="89" ry="21" fill="none" stroke="#e6bb83" stroke-width="4" opacity=".72"/>
+   <ellipse cx="301" cy="276" rx="67" ry="14" fill="#5c3b4e" opacity=".55"/>
+   <g transform="translate(163 112) rotate(34)">
+    <rect x="15" y="-13" width="270" height="31" rx="15.5" fill="url(#wood)" stroke="#4b354b" stroke-width="2.4"/>
+    <path d="M66 -6h180" stroke="#cea58b" stroke-width="3.5" opacity=".7"/>
+    <rect x="234" y="-20" width="64" height="45" rx="20" fill="url(#navy)" stroke="#728cb2" stroke-width="2"/>
+    <path d="M247 -14h20" stroke="#cda56a" stroke-width="4"/>
+    <rect x="-45" y="-76" width="90" height="153" rx="18" fill="url(#wood)" stroke="#4b354a" stroke-width="2"/>
+    <rect x="-58" y="-87" width="116" height="26" rx="8" fill="url(#navy)" stroke="#718aaf" stroke-width="2"/>
+    <rect x="-58" y="61" width="116" height="26" rx="8" fill="url(#navy)" stroke="#718aaf" stroke-width="2"/>
+    <rect x="-49" y="-57" width="98" height="16" rx="2" fill="url(#metal)" stroke="#9c7139" stroke-width="2"/>
+    <rect x="-49" y="39" width="98" height="16" rx="2" fill="url(#metal)" stroke="#9c7139" stroke-width="2"/>
+    <rect x="-31" y="-34" width="62" height="68" rx="8" fill="#875e69" opacity=".45"/>
+    <path d="M-20 -26v49" stroke="#d8b49b" stroke-opacity=".57" stroke-width="4"/>
+    <path d="M-43 -79h86M-43 69h86" stroke="#bed2ee" stroke-opacity=".65" stroke-width="2.8"/>
+   </g>
+  </g>
+ </symbol>
+</defs><ellipse cx="290" cy="310" rx="270" ry="270" fill="url(#halo)"/><circle cx="278" cy="267" r="215" fill="none" stroke="#7097cb" stroke-width="1.2" stroke-dasharray="3 8" opacity=".38"/><use href="#scales" x="20" y="42" width="520" height="425"/><path d="M38 526h480" stroke="#698cbb" stroke-opacity=".28" stroke-width="2"/><use href="#gavel" x="85" y="515" width="420" height="295"/></svg>
