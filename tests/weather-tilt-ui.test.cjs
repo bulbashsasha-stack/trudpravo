@@ -23,6 +23,25 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jso
  const emit=async(page,beta,gamma)=>{await page.evaluate(([beta,gamma])=>window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta,gamma})),[beta,gamma])};
  let {page,context}=await setup('granted');
  assert.equal(await page.evaluate(()=>motionCalls),0);
+ // Confirm real painted snow on both edges even without device permission.
+ await page.locator('#accept').click();
+ const canvas=page.locator('#snowPage');
+ await page.waitForFunction(()=>{const d=document.getElementById('snowPage').dataset;return Number(d.edgeSnowLeft)>=2&&Number(d.edgeSnowRight)>=2&&Number(d.edgeSnowCurve)>0},null,{timeout:10000});
+ const visibleEdgePixels=await canvas.evaluate(c=>{
+  const ctx=c.getContext('2d'),px=ctx.getImageData(0,0,c.width,c.height).data,strip=Math.ceil(c.width/390*14);
+  let left=0,right=0;for(let y=Math.floor(c.height*.08);y<Math.floor(c.height*.85);y++)for(let x=0;x<strip;x++){
+   if(px[(y*c.width+x)*4+3]>130)left++;
+   if(px[(y*c.width+c.width-1-x)*4+3]>130)right++;
+  }return {left,right};
+ });
+ assert.ok(visibleEdgePixels.left>30&&visibleEdgePixels.right>30,JSON.stringify(visibleEdgePixels));
+ await page.screenshot({path:'/tmp/trudpravo-snow-visible-rim.png'});
+ await page.waitForFunction(()=>Number(document.getElementById('snowPage').dataset.edgeArrivals)>0,null,{timeout:12000});
+ await page.screenshot({path:'/tmp/trudpravo-snow-rim-floor.png'});
+ await page.locator('#settings').click();await page.locator('#weatherTiltToggle').waitFor();
+ // Reset the 30-second preview window before the sensor lifecycle tests.
+ await page.locator('#weatherPreview').selectOption('none');await page.locator('#weatherPreview').selectOption('snow');
+
  await page.locator('#weatherTiltToggle').click();await status(page,'waiting');assert.equal(await page.evaluate(()=>motionCalls),1);
  await emit(page,45,55);await status(page,'on');
  assert.equal(await page.locator('body>.snowAmbient').evaluate(el=>el.hidden),true);

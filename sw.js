@@ -1,7 +1,7 @@
 'use strict';
 // Local copy of the user's standalone web app. Never store external services,
 // sign-in responses, submissions, weather/registry lookups or complaint text.
-const VERSION='0.4.2';
+const VERSION='0.4.3';
 const PREFIX='trudpravo-offline-';
 const CACHE=PREFIX+VERSION;
 const root=new URL('./',self.registration.scope);
@@ -10,7 +10,7 @@ const assets=[
  'export.js?v=042','app.js?v=042','signature.js?v=042','organizations.js?v=041','company-ui.js?v=041',
  'submission.js?v=041','org-index-worker.js?v=041',
  ...Array.from({length:8},(_,i)=>'data/by-employer-names-'+(i+1)+'.json?v=041'),
- 'weather.js?v=041','snow.js?v=042','offline.js?v=041','app.webmanifest',
+ 'weather.js?v=041','snow.js?v=043','offline.js?v=041','app.webmanifest',
  'logo.svg','work.svg','background-scales.svg','background-gavel.svg',
  'icon-180.png','icon-192.png','icon-512.png'
 ];

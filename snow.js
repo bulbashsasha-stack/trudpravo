@@ -89,15 +89,24 @@ const SnowPhysics=(()=>{
   const drag=rain?3.2:4.3,accel=rain?760:430;
   p.speed=clamp(p.speed+(along*accel-p.speed*drag)*step,-(rain?170:85),rain?170:85);
   p.path=clamp(p.path+p.speed*step,0,limit);
-  const b=rimPoint(p.side,p.path,w,h,r),margin=Math.max(1,p.r||1);
-  p.x=clamp(b.x+(p.side?-margin:margin),margin,w-margin);
-  p.y=Math.min(b.y,floorY(p.x,w,h,r)-margin);
+  const b=rimPoint(p.side,p.path,w,h,r),margin=Math.max(1,p.edgeGuide?Math.max(5,p.r+2):p.r||1);
+  // Express the offset in the inward normal direction, so a visible grain
+  // follows the entire curve rather than being clipped by the physical bezel.
+  const inwardX=(p.side?-1:1)*b.ty,inwardY=-Math.abs(b.tx);
+  p.x=clamp(b.x+inwardX*margin,margin,w-margin);
+  p.y=Math.min(b.y+inwardY*margin,floorY(p.x,w,h,r)-margin);
   if(p.path>=limit-.2&&p.speed>=0)return 'floor';
   if(p.path<.1&&p.speed<0)return 'gone';
   // If the device is tilted back towards the interior, leave the straight
   // side rather than sticking to the rim against gravity.
-  if(p.path<h-r-2&&g.x*(p.side?-1:1)>.055){p.vx=g.x*(rain?150:70);p.vy=p.speed;p.side=null;return 'free'}
+  if(p.path<h-r-2&&g.x*(p.side?-1:1)>(p.edgeGuide?.14:.055)){p.vx=g.x*(rain?150:70);p.vy=p.speed;p.side=null;return 'free'}
   return 'rim';
+ }
+ // A narrow strip of incoming snow lands on the glass rim. Represent
+ // that surface flux independently of falling flakes behind the interface.
+ function edgeSupply(gravity,side){
+  const down=Math.max(0,gravity.y),out=gravity.x*(side?1:-1);
+  return clamp(down*(.62+out*2.7),0,1.35);
  }
  function depositFloor(depth,x,w,amount,r,rain){
   const nx=depth.length,max=rain?11:13,cell=w/nx;
@@ -310,7 +319,7 @@ const SnowPhysics=(()=>{
   }
   return {strength:strength*decay,removed:removed/depths.length};
  }
- return {clamp,screenVector,gravityFromOrientation,gravityFromAcceleration,easeVector,moveParticle,driftBank,screenRadius,floorY,rimPoint,rimLength,attachRim,slideRim,depositFloor,stepFloor,shoulderPoint,advanceGrain,velocity,shedFraction,removeSnow,growSnow,drainEdge,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake};
+ return {clamp,screenVector,gravityFromOrientation,gravityFromAcceleration,easeVector,moveParticle,driftBank,screenRadius,floorY,rimPoint,rimLength,attachRim,slideRim,edgeSupply,depositFloor,stepFloor,shoulderPoint,advanceGrain,velocity,shedFraction,removeSnow,growSnow,drainEdge,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=SnowPhysics;
 
@@ -380,7 +389,7 @@ if(typeof document!=='undefined')(()=>{
  }
  let animation=0,last=0;
  let capStates=new WeakMap(), scrollStates=new WeakMap(), waterId=0;
- const pageState={flakes:[],burst:[],caps:[],pending:0,sign:0,lastShake:0,totalShed:0,runoff:[],rim:[],floor:Array(48).fill(0),edgeTime:0};
+ const pageState={flakes:[],burst:[],caps:[],pending:0,sign:0,lastShake:0,totalShed:0,runoff:[],rim:[],floor:Array(48).fill(0),edgeTime:0,feed:[0,0],edgeSeeded:false,arrivals:0};
  const modalState={flakes:[],burst:[],caps:[],pending:0,sign:0,lastShake:0,totalShed:0};
  const targets='header,.card,.tip,.regionBox,#orgPanel,#orgCard,.episode .area,.rule,#summary,#extras,#identity,.weatherBadge';
  const unit=(i,n)=>(((i+1)*(7919+n*1013)+n*1747)%1009)/1009;
@@ -624,24 +633,22 @@ if(typeof document!=='undefined')(()=>{
   const radius=SnowPhysics.screenRadius(w,h,screen.width,screen.height,coarse,ios,safe);edgeGeometry={w,h,angle:sensorAngle(),radius};return radius;
  }
  function catchEdge(p,ox,oy,w,h,r,rain,state){
-  const margin=Math.max(1,p.r),offLeft=p.x<margin&&p.x<=ox,offRight=p.x>w-margin&&p.x>=ox;
+  const margin=Math.max(rain?1:6,p.r),offLeft=p.x<margin&&p.x<=ox,offRight=p.x>w-margin&&p.x>=ox;
   const bottom=p.y>=SnowPhysics.floorY(clamp(p.x,0,w),w,h,r)-margin&&p.y>=oy;
   if(!(bottom||offLeft||offRight))return false;
   if(bottom&&p.x>=r&&p.x<=w-r){
    SnowPhysics.depositFloor(state.floor,p.x,w,rain?Math.max(1.0,p.r*2.6):Math.max(1.1,p.r*1.6),r,rain);
   }else if(state.rim.length<70){
    const side=offRight||(!offLeft&&p.x>w/2)?1:0;
-   SnowPhysics.attachRim(p,side,w,h,r);p.along=true;p.age=0;state.rim.push(p);
+   SnowPhysics.attachRim(p,side,w,h,r);p.along=true;p.age=0;if(!rain){p.edgeGuide=true;p.r=Math.max(p.r,2.1)}state.rim.push(p);
   }
   return true;
  }
  function drawFloor(ctx,state,w,h,r,dark,rain,dt,now){
   const floor=state.floor;
   SnowPhysics.stepFloor(floor,gravity,dt,rain,w,r);
-  // A tiny amount of screen-edge accumulation remains in the falling CSS
-  // snow mode too; it represents flakes arriving from outside the viewport.
-  if(!tiltActive()&&!rain&&dt>0&&state.edgeTime>0.65){state.edgeTime=0;SnowPhysics.depositFloor(floor,random(r,w-r),w,random(1.1,2.1),r,false)}
-  state.edgeTime+=dt;
+  // Accumulation is deposited only by particles that actually reach the
+  // floor, including the independent rim flow in CSS-snow fallback mode.
   const cell=w/floor.length,base=x=>SnowPhysics.floorY(x,w,h,r),top=i=>base((i+.5)*cell)-floor[i];
   const at=x=>{const t=clamp(x/cell-.5,0,floor.length-1),i=Math.floor(t),j=Math.min(floor.length-1,i+1);return floor[i]+(floor[j]-floor[i])*(t-i)};
   const mass=floor.reduce((a,b)=>a+b,0);
@@ -668,15 +675,52 @@ if(typeof document!=='undefined')(()=>{
   page.dataset.edgeRadius=r.toFixed(1);
   page.dataset.edgeRunoff=String(state.rim.length+state.runoff.length);
  }
+ function feedSnowRim(state,w,h,r,dt){
+  if(dt<=0||h<80)return;
+  // Snow is already falling when the effect is switched on. Initialize
+  // a few grains distributed along the edge, including just above the
+  // curved shoulder, and replenish them from the upper rim.
+  const straight=h-r;
+  const spawn=(side,y)=>{
+   if(state.rim.length>=70)return;
+   const size=random(2.0,3.6),p={x:side?w-5:5,y,vy:random(36,76),vx:0,r:size,v:82,alpha:random(.88,1),age:0,edgeGuide:true};
+   SnowPhysics.attachRim(p,side,w,h,r);state.rim.push(p);
+  };
+  if(!state.edgeSeeded&&gravity.y>.1){
+   for(let side=0;side<2;side++)if(SnowPhysics.edgeSupply(gravity,side)>.025){
+    for(const ratio of [.10,.32,.54,.75,.93])spawn(side,clamp(straight*ratio+random(-17,17),0,straight-4));
+   }
+   state.edgeSeeded=true;
+  }
+  for(let side=0;side<2;side++){
+   const supply=SnowPhysics.edgeSupply(gravity,side);
+   state.feed[side]=Math.min(1.25,state.feed[side]+supply*dt*2.7);
+   const count=state.rim.filter(p=>p.edgeGuide&&p.side===side).length;
+   if(state.feed[side]>=1&&count<11){spawn(side,random(8,Math.min(65,straight*.12)));state.feed[side]-=1}
+  }
+ }
  function drawEdgeParticles(ctx,state,w,h,r,dark,rain,dt){
   const drawDrop=p=>{
-   ctx.globalAlpha=Math.min(.86,p.alpha??.76);
+   ctx.globalAlpha=Math.min(p.edgeGuide?.98:.86,p.alpha??.76);
    ctx.beginPath();ctx.fillStyle=rain?(dark?'#ceedff':'#8fc2e2'):(dark?'#f8fcff':'#eaf5ff');ctx.strokeStyle=ctx.fillStyle;
    if(rain){ctx.lineWidth=Math.max(.7,p.r*.7);ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-(p.vx||0)*.021,p.y-(p.vy||40)*.021);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.8,p.r*.58),0,tau);ctx.fill()}
-   else{ctx.arc(p.x,p.y,Math.max(.8,p.r),0,tau);ctx.fill()}ctx.globalAlpha=1;
+   else if(p.edgeGuide){
+    // Soft, irregular snow clumps, not outlined circles or bubbles.
+    // Two filled layers keep the grains visible on a light background.
+    ctx.save();const rr=p.r,side=p.side===1?-1:1;
+    ctx.fillStyle=dark?'#c5dced':'#a9c2da';ctx.beginPath();
+    ctx.arc(p.x,p.y,rr,0,tau);
+    ctx.moveTo(p.x+side*rr*.65+rr*.61,p.y-rr*.61);ctx.arc(p.x+side*rr*.65,p.y-rr*.61,rr*.61,0,tau);
+    ctx.fill();
+    ctx.fillStyle=dark?'#f8fcff':'#e9f4ff';ctx.beginPath();
+    ctx.arc(p.x-side*.23,p.y-rr*.23,rr*.76,0,tau);
+    ctx.moveTo(p.x+side*rr*.65+rr*.45,p.y-rr*.75);ctx.arc(p.x+side*rr*.65,p.y-rr*.75,rr*.45,0,tau);ctx.fill();
+    ctx.restore();
+   }else{ctx.arc(p.x,p.y,Math.max(.8,p.r),0,tau);ctx.fill()}ctx.globalAlpha=1;
   };
   const still=motion.matches;
   if(still)return;
+  if(!rain)feedSnowRim(state,w,h,r,dt);
   const survivors=[];
   for(const p of state.runoff){
    const ox=p.x,oy=p.y;p.age+=dt;
@@ -691,12 +735,16 @@ if(typeof document!=='undefined')(()=>{
    p.age+=dt;const previousX=p.x,previousY=p.y;
    const result=SnowPhysics.slideRim(p,w,h,r,gravity,dt,rain);
    p.vx=dt>0?(p.x-previousX)/dt:0;p.vy=dt>0?(p.y-previousY)/dt:0;
-   if(result==='floor'){SnowPhysics.depositFloor(state.floor,p.x,w,rain?Math.max(1.2,p.r*3):Math.max(1.2,p.r*1.8),r,rain);continue}
+   if(result==='floor'){state.arrivals++;SnowPhysics.depositFloor(state.floor,p.x,w,rain?Math.max(1.2,p.r*3):Math.max(1.2,p.r*1.8),r,rain);continue}
    if(result==='free'){if(state.runoff.length<94)state.runoff.push(p);continue}
    if(result==='gone'||p.age>22)continue;
    drawDrop(p);edge.push(p)
   }
   state.rim=edge;
+  page.dataset.edgeSnowLeft=String(edge.filter(p=>p.edgeGuide&&p.side===0).length);
+  page.dataset.edgeSnowRight=String(edge.filter(p=>p.edgeGuide&&p.side===1).length);
+  page.dataset.edgeSnowCurve=String(edge.filter(p=>p.edgeGuide&&p.path>=h-r).length);
+  page.dataset.edgeArrivals=String(state.arrivals);
  }
  function draw(canvas,state,now,dt){
   if(canvas.hidden)return;
@@ -769,7 +817,7 @@ if(typeof document!=='undefined')(()=>{
   }
   animation=requestAnimationFrame(tick)
  }
- function resetState(state){state.flakes=[];state.burst=[];state.caps=[];state.pending=0;state.totalShed=0;state.lastShake=0;if(state.floor){state.floor.fill(0);state.rim=[];state.runoff=[];state.edgeTime=0}}
+ function resetState(state){state.flakes=[];state.burst=[];state.caps=[];state.pending=0;state.totalShed=0;state.lastShake=0;if(state.floor){state.floor.fill(0);state.rim=[];state.runoff=[];state.edgeTime=0;state.feed=[0,0];state.edgeSeeded=false;state.arrivals=0}}
 
  function refresh(){
   edgeGeometry=null;
@@ -786,7 +834,7 @@ if(typeof document!=='undefined')(()=>{
   ambientModal.hidden=!active||kind!=='snow'||!modal.open||tiltActive();
   if(!active)return;
   updateAmbient(ambientPage);updateAmbient(ambientModal);
-  if(motion.matches){pageState.burst=[];modalState.burst=[];pageState.rim=[];pageState.runoff=[];pageState.floor.fill(0);pageState.pending=0;modalState.pending=0;document.querySelectorAll(".precipRunoff,.precipRainDrop").forEach(el=>el.remove())}
+  if(motion.matches){pageState.burst=[];modalState.burst=[];pageState.rim=[];pageState.runoff=[];pageState.floor.fill(0);pageState.edgeSeeded=false;pageState.feed=[0,0];pageState.pending=0;modalState.pending=0;document.querySelectorAll(".precipRunoff,.precipRainDrop").forEach(el=>el.remove())}
   last=performance.now();
   draw(page,pageState,last,0);draw(inside,modalState,last,0);
   if(!motion.matches)animation=requestAnimationFrame(tick)

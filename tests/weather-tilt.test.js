@@ -55,3 +55,18 @@ for(const rain of [true,false]){
  for(let i=0;i<70;i++)S.stepFloor(d,{x:0,y:1},.033,rain,390,44);
  assert.ok(d.reduce((s,v,i)=>s+i*v,0)/sum(d)>old+.5,'corner material descends toward flat floor');
 }
+assert.ok(S.edgeSupply({x:0,y:1},0)>.5&&S.edgeSupply({x:0,y:1},1)>.5);
+assert.ok(S.edgeSupply({x:.03,y:.99},1)>S.edgeSupply({x:.03,y:.99},0));
+assert.ok(S.edgeSupply({x:-.03,y:.99},0)>S.edgeSupply({x:-.03,y:.99},1));
+assert.equal(S.edgeSupply({x:.5,y:-.5},1),0);
+for(const side of [0,1]){
+ const w=390,h=664,r=43.7,p={x:side?w-5:5,y:h-r-36,vy:62,r:3.2,edgeGuide:true};
+ S.attachRim(p,side,w,h,r);let curved=false,done=false;
+ for(let i=0;i<500;i++){const result=S.slideRim(p,w,h,r,{x:0,y:1},.033,false);
+  assert.ok(p.x>=5&&p.x<=w-5&&p.y<=S.floorY(p.x,w,h,r)-5);
+  if(p.path>=h-r&&p.path<S.rimLength(h,r)){curved=true;assert.ok(side?p.x<w-5:p.x>5)}
+  if(result==='floor'){done=true;break}
+ }
+ assert.ok(curved&&done);
+}
+console.log('Visible inset on both screen edges, curve traversal and slope-dependent supply passed');
