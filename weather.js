@@ -157,6 +157,7 @@ if(typeof document!=='undefined')(()=>{
   document.getElementById('weatherForget').onclick=forget;
   document.getElementById('weatherPreview').value=preview||'none';
   document.getElementById('weatherPreview').onchange=e=>setPreview(e.target.value);
+  window.mountWeatherTiltSettings?.();
   render()
  };
  new MutationObserver(render).observe(modal,{attributes:true,attributeFilter:['open']});

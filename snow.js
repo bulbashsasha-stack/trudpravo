@@ -2,6 +2,71 @@
 // Snow physics in CSS pixels. Scroll velocity is measured from real scroll events.
 const SnowPhysics=(()=>{
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ // Gravity projected from device coordinates (x right, y up, z front)
+ // into CSS pixels (x right, y down), then rotated into the current viewport.
+ // W3C DeviceOrientation: Rz(alpha)*Rx(beta)*Ry(gamma). Alpha cancels for gravity.
+ // ScreenOrientation.angle describes counter-clockwise viewport rotation.
+ const rad=Math.PI/180;
+ function screenVector(x,y,angle=0){
+  const a=(Number.isFinite(angle)?angle:0)*rad,c=Math.cos(a),q=Math.sin(a);
+  return {x:x*c+y*q,y:-x*q+y*c};
+ }
+ function gravityFromOrientation(beta,gamma,angle=0){
+  if(!Number.isFinite(beta)||!Number.isFinite(gamma))return null;
+  const b=clamp(beta,-180,180)*rad,g=clamp(gamma,-90,90)*rad;
+  return screenVector(Math.cos(b)*Math.sin(g),Math.sin(b),angle);
+ }
+ function gravityFromAcceleration(acceleration,angle=0){
+  const {x,y,z}=acceleration||{};
+  if(![x,y,z].every(Number.isFinite))return null;
+  const norm=Math.hypot(x,y,z);if(norm<3.5||norm>18)return null;
+  // Accelerometers return specific force, opposite actual gravity at rest.
+  return screenVector(-x/norm,y/norm,angle);
+ }
+ function easeVector(current,target,dt,tau=.18){
+  const a=1-Math.exp(-clamp(dt,0,.1)/tau);
+  current.x+=(target.x-current.x)*a;current.y+=(target.y-current.y)*a;return current;
+ }
+ function moveParticle(p,gravity,dt,terminal,wind=0,damping=.24){
+  const step=clamp(dt,0,.08),k=1-Math.exp(-step/damping);
+  const tx=clamp(gravity.x*terminal+wind,-terminal,terminal),ty=clamp(gravity.y*terminal,-terminal,terminal);
+  p.vx+=(tx-p.vx)*k;p.vy+=(ty-p.vy)*k;
+  // Exponential drag keeps extreme rotation or shaking bounded (no runaway acceleration).
+  const speed=Math.hypot(p.vx,p.vy);if(speed>terminal*1.1){p.vx*=terminal*1.1/speed;p.vy*=terminal*1.1/speed}
+  p.x+=p.vx*step;p.y+=p.vy*step;return p;
+ }
+ // Finite-volume top surface transport: transfer only available material and
+ // available capacity, preserving mass except at the two exposed edges.
+ function driftBank(depths,gravity,dt,rain){
+  const step=clamp(dt,0,.08),gx=clamp(gravity.x,-1,1),gy=clamp(gravity.y,-1,1);
+  const friction=rain?.015:.26*Math.max(.12,gy);
+  const drive=Math.max(0,Math.abs(gx)-friction),fraction=Math.min(.32,drive*step*(rain?2.45:1.55));
+  const escaped=[0,0],max=rain?3.4:7.5,n=depths.length;
+  if(fraction>0){
+   const sign=Math.sign(gx),start=sign>0?n-1:0,side=sign>0?1:0;
+   escaped[side]=depths[start]*fraction;depths[start]-=escaped[side];
+   for(let i=start-sign;i>=0&&i<n;i-=sign){const j=i+sign,take=Math.min(depths[i]*fraction,max-depths[j]);depths[i]-=Math.max(0,take);depths[j]+=Math.max(0,take)}
+  }
+  // An inverted ledge cannot hold its load. Material peels away progressively.
+  if(gy<-.12){const detach=clamp((-gy-.12)*step*(rain?1.8:1.1),0,.22);let loss=0;for(let i=0;i<n;i++){const take=depths[i]*detach;depths[i]-=take;loss+=take}escaped[0]+=loss*(1-gx)*.5;escaped[1]+=loss*(1+gx)*.5}
+  return escaped;
+ }
+ // Surface of a rounded shoulder, measured outside the actual CSS border.
+ function shoulderPoint(radius,angle,depth,grain=0){
+  const a=clamp(angle,0,Math.PI/2),t=a/(Math.PI/2),margin=(1-t)*Math.max(1.05,depth)+t*(.9+Math.min(3.2,depth*.34))+grain;
+  return {x:radius-(radius+margin)*Math.sin(a),y:radius-(radius+margin)*Math.cos(a)};
+ }
+ function advanceGrain(grain,gravity,dt){
+  const step=clamp(dt,0,.08);
+  if(!grain.detached){
+   const a=grain.theta,tangentX=-Math.cos(a),tangentY=Math.sin(a),along=tangentX*gravity.x+tangentY*gravity.y;
+   grain.speed=clamp(grain.speed+(along*115-grain.speed*.55)*step,0,100);
+   grain.theta=clamp(a+grain.speed*step/Math.max(5,grain.radius+grain.depth),0,Math.PI/2);
+   const p=shoulderPoint(grain.radius,grain.theta,grain.depth,grain.size*.52);grain.x=p.x;grain.y=p.y;
+   if(grain.theta>=Math.PI/2){grain.detached=true;grain.vx=-3;grain.vy=grain.speed;}
+  }else moveParticle(grain,gravity,step,grain.terminal,0,.28);
+  return grain;
+ }
  const velocity=(delta,ms)=>Math.abs(delta)*1000/clamp(ms,12,120);
  // Deliberately almost zero at reading speed, strongly increasing for a flick.
  function shedFraction(speed){
@@ -67,20 +132,20 @@ const SnowPhysics=(()=>{
    glint+=' C '+pt(x+dx*.38,y+1.2)+' '+pt(x+dx*.62,next+1.2)+' '+pt(x+dx,next+1.2);
   }
   function shoulder(side){
-   const R=side?r:l,u=side?n:0,t=top(u),d=Math.min(7.5,(depths[u]+depths[side?n-1:1])*.5);
-   const over=Math.min(3.2,.65+d*.35),fall=Math.min(height*.5,R*(.66+d*.035)+d*.5);
-   const bottom=B+fall,tipX=Math.max(-.9,R*.036-over*.22);
+   const R=side?r:l,u=side?n:0,t=top(u),d=Math.min(7.5,(depths[u]+depths[side?n-1:1])*.5),margin=Math.max(.6,B-t);
    const P=(x,y)=>pt(side?width-x:x,y);
-   const c1=[R*.46,t+.12],c2=[-over*.32,B+fall*.45],tip=[tipX,bottom-1.1];
-   const q1=[tipX-over*.18,bottom+.4],q2=[tipX+over*.65,bottom],q3=[tipX+over,bottom-1.7];
-   const i1=[R*.18+over,B+fall*.34],i2=[R*.57,B+over],end=[R,B+over];
-   const at=a=>P(a[0],a[1]);
-   const outer=' C '+at(c1)+' '+at(c2)+' '+at(tip)+' C '+at(q1)+' '+at(q2)+' '+at(q3);
-   const inner=' C '+at(i1)+' '+at(i2)+' '+at(end);
-   const reverseInner=' C '+at(i2)+' '+at(i1)+' '+at(q3);
-   const reverseOuter=' C '+at(q2)+' '+at(q1)+' '+at(tip)+' C '+at(c2)+' '+at(c1)+' '+P(R,t);
-   const shine=' M '+P(R,t+1.2)+' C '+P(R*.48,t+1.1)+' '+P(.7,B+fall*.43)+' '+P(tipX+.5,bottom-2.8);
-   return {outer,inner,reverseInner,reverseOuter,shine,bottom,base:at(end)};
+   // Sample actual outward quarter-circle. The inside curve hugs CSS border.
+   const outerPts=Array.from({length:17},(_,j)=>{const p=shoulderPoint(R,j*Math.PI/32,margin);return [p.x,p.y+B]});
+   const end=outerPts[outerPts.length-1],fall=Math.min(height*.38,Math.max(2,d*.58));
+   const tipY=R+B+fall;
+   // Outer rim wraps around the card and extends outside its vertical wall.
+   const outer=outerPts.slice(1).map(p=>' L '+P(p[0],p[1])).join('')+' Q '+P(end[0]-.2,tipY)+' '+P(end[0]*.58,tipY+.8)+' Q '+P(0,tipY+1)+' '+P(.6,tipY-1.6);
+   const innerPts=Array.from({length:9},(_,j)=>{const a=(8-j)*Math.PI/16;return [R-R*Math.sin(a)+.5,B+R-R*Math.cos(a)+.65]});
+   const inner=innerPts.map(p=>' L '+P(p[0],p[1])).join('');
+   const reverseInner=innerPts.slice().reverse().map(p=>' L '+P(p[0],p[1])).join('')+' L '+P(.6,tipY-1.6);
+   const reverseOuter=' Q '+P(0,tipY+1)+' '+P(end[0]*.58,tipY+.8)+' Q '+P(end[0]-.2,tipY)+' '+P(end[0],end[1])+outerPts.slice(0,-1).reverse().map(p=>' L '+P(p[0],p[1])).join('');
+   const shine=' M '+outerPts.map(p=>P(p[0]+.45,p[1]+.55)).join(' L ');
+   return {outer,inner,reverseInner,reverseOuter,shine,bottom:tipY+1.6,base:P(R+.5,B+.65)};
   }
   const left=shoulder(0),right=shoulder(1);
   bank+=right.outer+right.inner+' L '+left.base+left.reverseInner+left.reverseOuter+' Z';
@@ -88,11 +153,11 @@ const SnowPhysics=(()=>{
   return {bank,glint,extent:Math.max(left.bottom,right.bottom)};
  }
  // Smooth, gravity-fed runoff. It follows the reservoir, not a random drop emitter.
- function advanceWater(flow,dt,depth,limit){
+ function advanceWater(flow,dt,depth,limit,down=1){
   const step=clamp(dt,0,.1);
   flow.surge*=Math.exp(-step*1.35);
   flow.phase+=step*.9;
-  const target=clamp(depth/3.4,0,1)+flow.surge;
+  const target=(clamp(depth/3.4,0,1)+flow.surge)*clamp(down,0,1);
   flow.rate+=(target-flow.rate)*(1-Math.exp(-step*2.7));
   const length=clamp(14+64*flow.rate+6*Math.sin(flow.phase)*flow.rate,12,Math.max(12,limit));
   flow.length+=(length-flow.length)*(1-Math.exp(-step*2.1));
@@ -122,7 +187,7 @@ const SnowPhysics=(()=>{
    const thickness=clamp(1.4+rate*2.7,1.4,6.2);
    const wobble=1.18*Math.sin(phase*3.8),bulb=clamp(1.5+rate+2.35*clamp(f.bead||0,0,1.3)+.36*Math.sin(phase*4.8),1.2,5.8);
    const neckY=B+bend+(len-bend)*.47,tailY=bottom-Math.min(7,(len-bend)*.43);
-   const cX=.65+wobble*.27,neckX=1.5+1.6*Math.sin(phase*2.9),tailX=1.1+2.1*Math.sin(phase*3.15+.6);
+   const slant=clamp(f.slant||0,-9,9),cX=.65+wobble*.27,neckX=1.5+1.6*Math.sin(phase*2.9)+slant*.18,tailX=1.1+2.1*Math.sin(phase*3.15+.6)+slant*.65;
    const P=(u,y)=>pt(x(u),y);
    const t=top(i?n:0);
    const o1=[inset*.43,t+.25],o2=[cX-.24,B+bend*.40],o3=[cX,B+bend];
@@ -156,7 +221,7 @@ const SnowPhysics=(()=>{
   }
   return {strength:strength*decay,removed:removed/depths.length};
  }
- return {clamp,velocity,shedFraction,removeSnow,growSnow,drainEdge,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake};
+ return {clamp,screenVector,gravityFromOrientation,gravityFromAcceleration,easeVector,moveParticle,driftBank,shoulderPoint,advanceGrain,velocity,shedFraction,removeSnow,growSnow,drainEdge,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=SnowPhysics;
 
@@ -174,6 +239,55 @@ if(typeof document!=='undefined')(()=>{
  const {clamp,velocity,shedFraction,removeSnow,growSnow,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake}=SnowPhysics;
  let kind='none';
  const particleMode=()=>{const m=window.weatherMode?.()||'none';return m==='rain'||m==='storm'?'rain':m==='snow'||holiday?'snow':'none'};
+ // The sensor is enabled only by a user gesture in Settings. No stored
+ // permission preference, location, motion sample, or network activity.
+ const gravity={x:0,y:1};let wanted=false,reading=false,sensorType='',sensorStatus='off',lastSample=0,sensorTimer=0,targetGravity={x:0,y:1},generation=0;
+ function sensorAngle(){const value=screen.orientation?.angle;return Number.isFinite(value)?value:Number.isFinite(window.orientation)?window.orientation:0}
+ function renderSensor(){
+  document.documentElement.dataset.weatherTilt=sensorStatus;
+  const button=document.getElementById('weatherTiltToggle'),note=document.getElementById('weatherTiltState');
+  if(button){button.textContent=wanted?'Выключить наклон':'Включить наклон';button.setAttribute('aria-pressed',String(wanted));button.disabled=motion.matches||sensorStatus==='requesting'}
+  if(note)note.textContent=motion.matches?'Уменьшение движения: датчик отключён.':({off:'Выключен. Данные не покидают устройство.',requesting:'Запрашиваем разрешение…',waiting:'Ждём данные датчика…',on:'Включен: снег и вода следуют наклону.',paused:'Включен, но приостановлен до снега или дождя.',denied:'Доступ не разрешён. Обычная анимация сохранена.',unavailable:'Датчик недоступен. Обычная анимация сохранена.'})[sensorStatus]||'';
+ }
+ function onSensor(event){
+  if(!reading||!wanted||document.hidden||motion.matches)return;
+  const g=sensorType==='orientation'?SnowPhysics.gravityFromOrientation(event.beta,event.gamma,sensorAngle()):SnowPhysics.gravityFromAcceleration(event.accelerationIncludingGravity,sensorAngle());
+  if(!g)return;
+  const first=sensorStatus!=='on';targetGravity=g;lastSample=performance.now();
+  if(first){clearTimeout(sensorTimer);sensorStatus='on';renderSensor();refresh()}
+ }
+ function detachSensor(){if(reading)window.removeEventListener(sensorType==='orientation'?'deviceorientation':'devicemotion',onSensor);reading=false;clearTimeout(sensorTimer);targetGravity={x:0,y:1};lastSample=0;gravity.x=0;gravity.y=1;}
+ function syncSensor(active){
+  if(!wanted||!active||motion.matches||document.hidden){detachSensor();if(wanted) sensorStatus='paused';renderSensor();return}
+  if(reading)return;
+  reading=true;sensorStatus='waiting';lastSample=0;renderSensor();
+  window.addEventListener(sensorType==='orientation'?'deviceorientation':'devicemotion',onSensor,{passive:true});
+  sensorTimer=setTimeout(()=>{if(!reading||lastSample)return;wanted=false;detachSensor();sensorStatus='unavailable';renderSensor();refresh()},3500);
+ }
+ async function toggleSensor(){
+  const serial=++generation;
+  if(wanted){wanted=false;detachSensor();sensorStatus='off';renderSensor();refresh();return}
+  if(motion.matches)return;
+  const api=window.DeviceOrientationEvent||window.DeviceMotionEvent;
+  if(!api||!window.isSecureContext){sensorStatus='unavailable';renderSensor();return}
+  sensorType=window.DeviceOrientationEvent?'orientation':'motion';
+  sensorStatus='requesting';renderSensor();
+  try{if(typeof api.requestPermission==='function'){const result=await api.requestPermission();if(serial!==generation)return;if(result!=='granted'){sensorStatus='denied';renderSensor();return}}}
+  catch{if(serial===generation){sensorStatus='denied';renderSensor()}return}
+  if(serial!==generation)return;
+  wanted=true;syncSensor(kind!=='none'&&!document.hidden);refresh();
+ }
+ window.mountWeatherTiltSettings=()=>{
+  const preview=document.getElementById('weatherPreview');if(!preview||document.getElementById('weatherTiltToggle')){renderSensor();return}
+  const tile=document.createElement('div');tile.className='weatherTiltTile';
+  tile.innerHTML='<div class="weatherActions"><button type="button" class="plain blue" id="weatherTiltToggle" aria-pressed="false">Включить наклон</button></div><p class="meta" id="weatherTiltState" role="status">Выключен.</p><p class="meta">Повороты и наклон влияют на снег и воду. Разрешение на датчик запрашивается только после нажатия кнопки; работает локально до закрытия страницы.</p>';
+  preview.insertAdjacentElement('afterend',tile);tile.querySelector('button').onclick=toggleSensor;renderSensor()
+ };
+ const tiltActive=()=>wanted&&reading&&sensorStatus==='on'&&!motion.matches&&!document.hidden;
+ function currentGravity(dt,now){
+  if(tiltActive()&&now-lastSample>4500){wanted=false;detachSensor();sensorStatus='unavailable';renderSensor();refresh();return false}
+  SnowPhysics.easeVector(gravity,tiltActive()?targetGravity:{x:0,y:1},dt,.19);return true;
+ }
  let animation=0,last=0;
  let capStates=new WeakMap(), scrollStates=new WeakMap(), waterId=0;
  const pageState={flakes:[],burst:[],caps:[],pending:0,sign:0,lastShake:0,totalShed:0};
@@ -183,7 +297,9 @@ if(typeof document!=='undefined')(()=>{
  const wrap=(v,m)=>((v%m)+m)%m;
  const random=(a,b)=>a+Math.random()*(b-a);
  function newFlake(w,h,initial=false){
-  const rain=kind==='rain';return {x:random(0,w),y:initial?random(0,h):random(-24,-5),r:rain?random(.6,1.15):random(1.1,2.7),v:rain?random(175,340):random(17,36),phase:random(0,tau),drift:rain?random(-26,-6):random(5,16),alpha:rain?random(.20,.51):random(.28,.65),length:rain?random(6,14):0}
+  const rain=kind==='rain',v=rain?random(175,340):random(17,36),g=tiltActive()?gravity:{x:0,y:1};
+  let x=random(0,w),y=random(0,h);if(!initial){if(Math.abs(g.x)>Math.abs(g.y)){x=g.x>=0?random(-22,-7):w+random(7,22)}else y=g.y>=0?random(-22,-7):h+random(7,22)}
+  return {x,y,vx:g.x*v,vy:g.y*v,r:rain?random(.6,1.15):random(1.1,2.7),v,phase:random(0,tau),drift:rain?random(-26,-6):random(5,16),alpha:rain?random(.20,.51):random(.28,.65),length:rain?random(6,14):0}
  }
  function updateAmbient(layer){
   if(layer.hidden)return;
@@ -236,7 +352,7 @@ if(typeof document!=='undefined')(()=>{
    }
    const edges=document.createElement('span');edges.className='precipEdges';edges.setAttribute('aria-hidden','true');
    edges.innerHTML='<span class="precipEdge precipEdgeLeft"></span><span class="precipEdge precipEdgeRight"></span>';
-   el.appendChild(edges);s.edges=edges;s.tracks=[...edges.children];s.naturalRelease=[0,0];s.edgeWait=[random(.35,1.2),random(.7,1.6)];s.snowShake=0;s.snowRelease=[0,0];s.snowEmit=[0,0];s.moundPhase=random(0,tau);
+   el.appendChild(edges);s.edges=edges;s.tracks=[...edges.children];s.grains=[[],[]];s.naturalRelease=[0,0];s.edgeWait=[random(.35,1.2),random(.7,1.6)];s.snowShake=0;s.snowRelease=[0,0];s.snowEmit=[0,0];s.moundPhase=random(0,tau);
 
   }
   s.node.dataset.kind=kind;s.edges.dataset.kind=kind;s.edges.hidden=false;
@@ -272,46 +388,45 @@ if(typeof document!=='undefined')(()=>{
  // The upper snowbank and its sliding grains stay attached to the window
  // as they roll around its corners; the ordinary falling snow is independent.
  function snowGrain(s,side,height,strong){
-  const track=s.tracks[side];if(track.childElementCount>=24)return false;
+  const track=s.tracks[side];if(s.grains[side].length>=10)return false;
   const drop=document.createElement('span');drop.className='precipRunoff';
-  const radius=clamp(s.radii?.[side]||3,3,34);
-  const length=Math.min(height+22,random(strong?48:24,strong?138:86));
-  drop.style.setProperty('--run-y',length.toFixed(1)+'px');drop.style.setProperty('--run-mid',(length*.65).toFixed(1)+'px');
-  drop.style.setProperty('--run-corner',Math.min(radius*.92,length*.46).toFixed(1)+'px');
-  drop.style.setProperty('--run-time',random(strong?1.18:1.55,strong?2.15:2.55).toFixed(2)+'s');
-  drop.style.setProperty('--run-start',Math.max(1,radius+random(-5,1.5)-2).toFixed(1)+'px');
-  drop.style.setProperty('--run-opacity',random(.60,.91).toFixed(2));
-  drop.style.setProperty('--run-size',random(strong?2.0:1.55,strong?4.7:3.3).toFixed(2)+'px');
-  const out=random(-8,-2);drop.style.setProperty('--run-out',out.toFixed(1)+'px');drop.style.setProperty('--run-out-mid',(out*.4).toFixed(1)+'px');
-  drop.addEventListener('animationend',()=>drop.remove(),{once:true});
-  track.appendChild(drop);return true;
+  const radius=clamp(s.radii?.[side]||3,3,Math.max(3,Math.min(s.width*.22,s.height*.45,34))),u=side?s.depth.length-1:0;
+  const depth=clamp(.65+s.depth[u],1,8.5),size=random(strong?2.0:1.55,strong?4.7:3.3),p=SnowPhysics.shoulderPoint(radius,.12,depth,size*.52);
+  drop.style.setProperty('--run-size',size.toFixed(2)+'px');drop.style.animation='none';drop.style.opacity='0';track.appendChild(drop);
+  s.grains[side].push({node:drop,radius,depth,size,theta:.12,speed:random(strong?19:12,strong?34:22),terminal:random(72,113),x:p.x,y:p.y,vx:0,vy:0,age:0,life:random(1.7,2.7),maxY:Math.min(height+14,random(60,144)),alpha:random(.65,.94),detached:false});return true;
  }
- // A bead pinches off from the connected water contour, at its actual tip.
- // Its size/position is inherited from the rivulet, not randomly spawned.
  function rainDrip(s,side,height){
-  const tip=s.waterTips?.[side],track=s.tracks[side];
-  if(!tip||track.childElementCount>3)return false;
-  const drop=document.createElement('span');drop.className='precipRainDrop';
-  const size=clamp(tip.size*1.55,3.0,7.5);
-  drop.style.left=(tip.x-size*.5).toFixed(2)+'px';
-  drop.style.top=(tip.y-size*.5).toFixed(2)+'px';
-  drop.style.setProperty('--drop-size',size.toFixed(2)+'px');
-  drop.style.setProperty('--drop-fall',Math.min(105,Math.max(28,height-tip.y+28)).toFixed(1)+'px');
-  drop.style.setProperty('--drop-drift',random(-3,-.4).toFixed(1)+'px');
-  drop.addEventListener('animationend',()=>drop.remove(),{once:true});
-  track.appendChild(drop);return true;
+  const tip=s.waterTips?.[side],track=s.tracks[side];if(!tip||s.grains[side].length>=4)return false;
+  const drop=document.createElement('span');drop.className='precipRainDrop';const size=clamp(tip.size*1.55,3.0,7.5);
+  drop.style.setProperty('--drop-size',size.toFixed(2)+'px');drop.style.animation='none';track.appendChild(drop);
+  s.grains[side].push({node:drop,size,x:tip.x,y:tip.y,vx:0,vy:42,terminal:175,age:0,life:1.1,maxY:Math.min(height+18,tip.y+115),alpha:.93,detached:true,rain:true});return true;
+ }
+ function updateGrains(s,dt){
+  for(let side=0;side<2;side++){
+   const sign=side===0?1:-1,g={x:gravity.x*sign,y:gravity.y},survivors=[];
+   for(const p of s.grains[side]){
+    p.age+=dt;if(!p.node.isConnected)continue;
+    if(p.rain)SnowPhysics.moveParticle(p,g,dt,p.terminal,0,.24);else{if(!p.detached&&g.y<-.12){p.detached=true;p.vy=-15}SnowPhysics.advanceGrain(p,g,dt);}
+    if(p.age>=p.life||p.y>p.maxY||p.y<-32||p.x<-30||p.x>s.width+16){p.node.remove();continue}
+    const opacity=p.alpha*Math.min(1,p.age/.14,(p.life-p.age)/.34);
+    p.node.style.opacity=String(Math.max(0,opacity));p.node.style.transform='translate3d('+(p.x-p.size*.5).toFixed(2)+'px,'+(p.y-p.size*.5).toFixed(2)+'px,0)';survivors.push(p);
+   }
+   s.grains[side]=survivors;
+  }
  }
  function flowEdges(s,height,dt,state){
   if(motion.matches||dt<=0||height<22)return;
+  updateGrains(s,dt);
+  const spill=SnowPhysics.driftBank(s.depth,gravity,dt,kind==='rain');
   if(kind==='rain'){
    for(let side=0;side<2;side++){
     const indices=side===0?[0,1,2]:[s.depth.length-1,s.depth.length-2,s.depth.length-3];
     const reservoir=indices.reduce((sum,i)=>sum+s.depth[i],0)/indices.length;
-    const flow=advanceWater(s.flow[side],dt,reservoir,Math.min(165,height-5));
-    flow.bead=Math.min(1.55,flow.bead+dt*flow.rate*.95);
+    const flow=s.flow[side];flow.surge=Math.min(2.1,flow.surge+spill[side]*.08);advanceWater(flow,dt,reservoir,Math.min(165,height-5),Math.max(0,gravity.y));flow.slant=(side===0?gravity.x:-gravity.x)*9;
+    flow.bead=Math.min(1.55,flow.bead+dt*flow.rate*.95*Math.max(.1,Math.hypot(gravity.x,gravity.y)));
     if(flow.bead>=flow.nextDrip&&flow.length>18&&rainDrip(s,side,height)){flow.bead=.10;flow.nextDrip=random(.85,1.4)}
     for(let j=0;j<indices.length;j++){
-     const i=indices[j],drain=Math.min(s.depth[i],flow.rate*dt*(.40-j*.10));
+     const i=indices[j],drain=Math.min(s.depth[i],flow.rate*dt*Math.max(0,gravity.y)*(.40-j*.10));
      s.depth[i]-=drain;
     }
    }
@@ -325,6 +440,7 @@ if(typeof document!=='undefined')(()=>{
    s.snowRelease[1]=Math.min(28,s.snowRelease[1]+volume*(1-share));
   }
   for(let side=0;side<2;side++){
+   s.snowRelease[side]=Math.min(28,s.snowRelease[side]+spill[side]*s.width/28);
    s.snowEmit[side]-=dt;
    if(s.snowEmit[side]<=0&&s.snowRelease[side]>=1){
     const strong=s.snowRelease[side]>=4, batch=strong?2:1;
@@ -334,7 +450,7 @@ if(typeof document!=='undefined')(()=>{
     }
     s.snowEmit[side]=strong?.055:.12;
    }
-   const natural=snowEdgeFlow(s.depth,side,dt);
+   const natural=snowEdgeFlow(s.depth,side,dt*Math.max(0,gravity.y));
    s.naturalRelease[side]=Math.min(5,s.naturalRelease[side]+natural*.95);
    s.edgeWait[side]-=dt;
    if(s.edgeWait[side]>0||s.naturalRelease[side]<1.15||s.tracks[side].childElementCount>=3)continue;
@@ -354,11 +470,12 @@ if(typeof document!=='undefined')(()=>{
    const s=stateFor(el); // attach even if currently off screen
    s.width=el.clientWidth||r.width;s.height=el.clientHeight||r.height;
    if(!s.radii||s.lastWidth!==s.width){const cs=getComputedStyle(el);s.radii=[parseFloat(cs.borderTopLeftRadius)||0,parseFloat(cs.borderTopRightRadius)||0];s.lastWidth=s.width}
-   if(!motion.matches&&dt>0){
-    for(let i=0;i<s.depth.length;i++)s.depth[i]=kind==='rain'?Math.min(3.4,s.depth[i]+dt*(.20+unit(i,8)*.25)):Math.min(5.5+unit(i,6)*2,growSnow(s.depth[i],dt,unit(i,9)));
+   if(!motion.matches&&dt>0&&gravity.y>0){
+    for(let i=0;i<s.depth.length;i++)s.depth[i]=kind==='rain'?Math.min(3.4,s.depth[i]+dt*gravity.y*(.20+unit(i,8)*.25)):Math.min(5.5+unit(i,6)*2,growSnow(s.depth[i],dt*gravity.y,unit(i,9)));
    }
    const y=r.top-origin.top;
    if(y>=-r.height&&y<h+3&&r.right-origin.left>0&&r.left-origin.left<w)flowEdges(s,r.height,dt,state);
+   else if(s.grains.some(list=>list.length)){for(const list of s.grains)for(const p of list)p.node.remove();s.grains=[[],[]]}
    paintCap(s);
    if(y<-16||y>h+3||r.right-origin.left<0||r.left-origin.left>w)continue;
    const inset=el===modal?20:el.tagName==='HEADER'?6:12;
@@ -414,36 +531,36 @@ if(typeof document!=='undefined')(()=>{
   if(!still){
    if(state.pending&&now-state.lastShake>=58){shed(state,state.pending,state.sign,now);state.pending=0}
   }
-  const count=rain?(still?14:Math.min(112,Math.max(34,Math.round(w*h/5200)))):0;
+  const count=rain?(still?14:Math.min(112,Math.max(34,Math.round(w*h/5200)))):tiltActive()&&!still?Math.min(78,Math.max(25,Math.round(w*h/7800))):0;
   while(state.flakes.length<count)state.flakes.push(newFlake(w,h,true));
   if(state.flakes.length>count)state.flakes.length=count;
   ctx.fillStyle=dark?'#f8fcff':'#8caac9';ctx.strokeStyle=dark?'#b9e3ff':'#5f91c1';
   for(let i=0;i<state.flakes.length;i++){
    let f=state.flakes[i];
    if(!still){
-    const oldY=f.y;
-    f.y+=f.v*dt;
-    f.x=wrap(f.x+(rain?f.drift:Math.sin(now*.001+f.phase)*f.drift)*dt+10,w+20)-10;
+    const oldY=f.y,oldX=f.x;
+    if(tiltActive())SnowPhysics.moveParticle(f,gravity,dt,f.v,rain?f.drift*.32:Math.sin(now*.001+f.phase)*f.drift*.4,rain?.17:.38);
+    else{f.vx=rain?f.drift:Math.sin(now*.001+f.phase)*f.drift;f.vy=f.v;f.y+=f.v*dt;f.x=wrap(f.x+f.vx*dt+10,w+20)-10;}
     // Land on the nearest visible rim crossed by a falling particle.
-    let hit=null;
-    for(const c of caps)if(f.x>=c.x&&f.x<=c.x+c.width&&oldY<c.y-1&&f.y>=c.y-1&&(!hit||c.y<hit.y))hit=c;
+    let hit=null,hitX=0;
+    if(f.y>oldY)for(const c of caps){const crossY=c.y-1;if(oldY>=crossY||f.y<crossY)continue;const crossX=oldX+(f.x-oldX)*(crossY-oldY)/(f.y-oldY);if(crossX>=c.x&&crossX<=c.x+c.width&&(!hit||c.y<hit.y)){hit=c;hitX=crossX}}
     if(hit){
-     const idx=clamp(Math.round((f.x-hit.x)/hit.width*(hit.s.depth.length-1)),0,hit.s.depth.length-1);
+     f.x=hitX;const idx=clamp(Math.round((f.x-hit.x)/hit.width*(hit.s.depth.length-1)),0,hit.s.depth.length-1);
      hit.s.depth[idx]=Math.min(rain?3.4:7.5,hit.s.depth[idx]+f.r*(rain?.8:.5));paintCap(hit.s);
      if(rain&&state.burst.length<155){
       for(let j=0;j<2;j++)state.burst.push({x:f.x,y:hit.y+1,vx:random(-36,36),vy:random(-55,-20),g:random(140,225),radius:random(.65,1.2),alpha:.48,life:.45,age:0});
      }
      f=state.flakes[i]=newFlake(w,h);
-    }else if(f.y>h+12)f=state.flakes[i]=newFlake(w,h)
+    }else if(f.y>h+24||f.y<-26||f.x<-26||f.x>w+26)f=state.flakes[i]=newFlake(w,h)
    }
    ctx.globalAlpha=dark?f.alpha:f.alpha*.68;
-   ctx.beginPath();if(rain){ctx.lineWidth=f.r*1.25;ctx.moveTo(f.x,f.y);ctx.lineTo(f.x+f.drift/f.v*f.length,f.y+f.length);ctx.stroke()}else{ctx.arc(f.x,f.y,f.r,0,tau);ctx.fill()}
+   ctx.beginPath();if(rain){ctx.lineWidth=f.r*1.25;ctx.moveTo(f.x,f.y);const norm=Math.max(1,Math.hypot(f.vx,f.vy));ctx.lineTo(f.x+f.vx/norm*f.length,f.y+f.vy/norm*f.length);ctx.stroke()}else{ctx.arc(f.x,f.y,f.r,0,tau);ctx.fill()}
   }
   ctx.globalAlpha=1;
   if(!still){
    const survivors=[];
    for(const f of state.burst){
-    f.age+=dt;f.vy+=f.g*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;
+    f.age+=dt;f.vx=clamp(f.vx+f.g*gravity.x*dt,-240,240);f.vy=clamp(f.vy+f.g*gravity.y*dt,-240,240);f.x+=f.vx*dt;f.y+=f.vy*dt;
     if(f.age>=f.life||f.y>h+20||f.x<-20||f.x>w+20)continue;
     ctx.fillStyle=rain?(dark?'#b7defb':'#6596bf'):(dark?'#ffffff':'#9ab5d2');ctx.strokeStyle=ctx.fillStyle;
     ctx.globalAlpha=f.alpha*(1-f.age/f.life*.85);
@@ -461,22 +578,24 @@ if(typeof document!=='undefined')(()=>{
   if(kind==='none'||document.hidden||motion.matches)return;
   if(now-last>27){
    const dt=clamp(last?(now-last)/1000:0,0,.08);
+   if(!currentGravity(dt,now))return;
    draw(page,pageState,now,dt);draw(inside,modalState,now,dt);last=now;
   }
   animation=requestAnimationFrame(tick)
  }
  function resetState(state){state.flakes=[];state.burst=[];state.caps=[];state.pending=0;state.totalShed=0;state.lastShake=0}
- 
+
  function refresh(){
   if(animation){cancelAnimationFrame(animation);animation=0}
   const next=particleMode();
   if(next!==kind){clearCaps();resetState(pageState);resetState(modalState);scrollStates=new WeakMap();kind=next;lastPageScroll=document.scrollingElement?.scrollTop||0}
   const active=kind!=='none'&&!document.hidden;
+  syncSensor(active);
   page.hidden=!active;inside.hidden=!active||!modal.open;
   // Only free snow belongs to the CSS layer; drops that actually spill from
   // the banks remain in the physics canvas and react to scroll velocity.
-  ambientPage.hidden=!active||kind!=='snow';
-  ambientModal.hidden=!active||kind!=='snow'||!modal.open;
+  ambientPage.hidden=!active||kind!=='snow'||tiltActive();
+  ambientModal.hidden=!active||kind!=='snow'||!modal.open||tiltActive();
   if(!active)return;
   updateAmbient(ambientPage);updateAmbient(ambientModal);
   if(motion.matches){pageState.burst=[];modalState.burst=[];pageState.pending=0;modalState.pending=0;document.querySelectorAll(".precipRunoff,.precipRainDrop").forEach(el=>el.remove())}
@@ -507,7 +626,7 @@ if(typeof document!=='undefined')(()=>{
  document.addEventListener('scroll',recordScroll,{passive:true,capture:true});
  document.addEventListener('visibilitychange',refresh);
  window.addEventListener('resize',refresh,{passive:true});
- motion.addEventListener?.('change',refresh);
+ motion.addEventListener?.('change',()=>{if(motion.matches){generation++;wanted=false;detachSensor();sensorStatus='off'}refresh()});
  new MutationObserver(refresh).observe(modal,{attributes:true,attributeFilter:['open']});
  refresh()
 })();

@@ -1,0 +1,12 @@
+# Belarus employer-name suggestions (not a corporate registry)
+
+These eight JSON files are a filtered derivative of [companies-directory/belarus-companies](https://huggingface.co/datasets/companies-directory/belarus-companies), **170k Belarusian Companies from Open Sources**, snapshot 2026-10-18 (generated 2026-10-31). Source: `by-companies.csv.gz`, 169,638 rows, SHA-256 `a0f0761c8538bccd81a4414a65fa5e3a0569656e5d59e3575103acb148b26264`. 23,232 distinct name/locality suggestions (20,461 case-insensitive distinct names) were selected, excluding obvious non-organizations, individual entrepreneurs, contact details, exact addresses, coordinates and unrelated transport/map features. The selection retains likely organizations with explicit legal-form/industrial terms or website evidence; the source itself contains many establishments, not just companies. No registration numbers, legal status, employee counts, or verified legal identities are inferred. Rows contain name, locality as given, source, and selection kind (0=website evidence, 1=industrial/institution term, 2=legal-form term). Names are suggestions only, and may be obsolete or incorrect. Check the real employer in the official register and employment contract.
+
+The processed compilation is published by [companies.directory](https://companies.directory/belarus) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); this derivative is redistributed under CC BY 4.0 with selection/deduplication changes as noted above; original upstream licenses are preserved.
+
+Data attribution (as specified by the publisher):
+- Overture Maps Foundation — open location data ([overturemaps.org](https://overturemaps.org/)), licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- Foursquare — place data ([foursquare.com](https://foursquare.com/)), licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- OpenStreetMap — map & POI data ([openstreetmap.org](https://www.openstreetmap.org/)), licensed under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The original source includes Overture and Foursquare rows; the attribution to OpenStreetMap is retained as specified by the publisher. This dataset remains separate from the verified legal-entity catalogue. Source snapshots and upstream licences are linked above; no commercial API key or private data is included.

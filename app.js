@@ -33,7 +33,7 @@ const guides=[
 function link(url,label){return '<a rel="noopener noreferrer" target="_blank" href="'+url+'">'+label+'</a>'}
 function lawLink(k,label){return link('https://etalonline.by/document/?regnum='+SOURCES[k][2],label)}
 function sourceLinks(r){return topicForCountry(r,jurisdiction).links.map(l=>link(l.address,l.caption)).join(' ')}
-let step=1,maxStep=1,selected=new Set(),detected=[],prior='',prevDraft='',edited=false,added=0,live=null,msgTimer;
+let step=1,maxStep=1,selected=new Set(),detected=[],detectedDetails=new Map(),prior='',prevDraft='',edited=false,added=0,live=null,msgTimer;
 function notify(s){clearTimeout(msgTimer);$('toast').hidden=false;$('toast').textContent=s;msgTimer=setTimeout(()=>$('toast').hidden=true,3500)}
 function alertBox(title,body,ok,fn,back='Отмена'){
  $('modalHead').textContent=title;$('content').innerHTML=body;
@@ -51,7 +51,7 @@ $('book').onclick=()=>{
  alertBox('Правовой справочник','<div class="info"><p id="bookNotice"></p>'+sources+'<h2>Все темы ('+rules.length+')</h2>'+rules.map(r=>'<details><summary>'+r.title+'</summary><p>'+topicForCountry(r,jurisdiction).note+'</p><div class="refs">'+sourceLinks(r)+'</div></details>').join('')+'</div>');
  $('bookNotice').textContent=countryNotice(jurisdiction)+' Подбор по словам не устанавливает факт нарушения.';
 };
-$('privacy').onclick=()=>alertBox('Обработка данных','<div class="info"><p>Это открытая тестовая версия; для работы не требуется аккаунт. Хостинг может вести технические журналы запросов (например IP-адрес, время и запрошенный адрес). Настройки и автономная копия хранятся в браузере.</p><p>Текст обрабатывается в этой вкладке. Приложение не сохраняет его в своей базе, не отправляет на сервер для анализа и не подаёт жалобу за вас.</p><p>Встроенные подсказки работают локально. Только после включения расширенного поиска в текущей вкладке название или УНП и варианты запроса отправляются в ЕГР, МНС или открытый справочник «Цифровой паспорт». Эти сервисы могут вести журналы запросов. Остальные поля и текст жалобы туда не передаются. Ссылки на внешние сайты открываются отдельно по вашему нажатию.</p><p>Диктовку выполняет браузер. Он может передавать звук внешнему сервису распознавания. Для чувствительной информации используйте ручной ввод.</p><p>Погодные эффекты включаются отдельно в настройках. По согласию передаются название города или округлённые координаты Open-Meteo; описание жалобы туда не передаётся. При обновлении страницы введённые данные могут потеряться. Кнопка «Очистить данные» удаляет текст из формы, но копии в буфере обмена и скачанных файлах останутся на устройстве.</p></div>');
+$('privacy').onclick=()=>alertBox('Обработка данных','<div class="info"><p>Это открытая тестовая версия; для работы не требуется аккаунт. Хостинг может вести технические журналы запросов (например IP-адрес, время и запрошенный адрес). Настройки и автономная копия хранятся в браузере.</p><p>Текст обрабатывается в этой вкладке. Приложение не сохраняет его в своей базе, не отправляет на сервер для анализа и не подаёт жалобу за вас.</p><p>Основной каталог и расширенный справочник названий работают локально после загрузки файлов приложения. Только после включения онлайн-поиска в текущей вкладке название или УНП и варианты запроса отправляются в ЕГР, МНС или открытый справочник «Цифровой паспорт». Если вы отдельно подключили DaData с персональным ключом, запрос передаётся также этому сервису; ключ хранится только в памяти вкладки. Эти сервисы могут вести журналы запросов. Остальные поля и текст жалобы туда не передаются. Ссылки на внешние сайты открываются по вашему нажатию.</p><p>Диктовку выполняет браузер. Он может передавать звук внешнему сервису распознавания. Для чувствительной информации используйте ручной ввод.</p><p>Погодные эффекты включаются отдельно в настройках. По согласию передаются название города или округлённые координаты Open-Meteo; описание жалобы туда не передаётся. Реакция снега и воды на наклон включается отдельной кнопкой; данные датчика обрабатываются только на устройстве до закрытия страницы. При обновлении страницы введённые данные могут потеряться. Кнопка «Очистить данные» удаляет текст из формы, но копии в буфере обмена и скачанных файлах останутся на устройстве.</p></div>');
 function show(n,first=false){
  $('toast').hidden=true;step=n;maxStep=Math.max(maxStep,n);
  for(let i=1;i<=3;i++)$('s'+i).hidden=i!==n;
@@ -94,7 +94,7 @@ function reset(){
  document.querySelectorAll('#s1 input:not([type=checkbox]),#s1 textarea,#s2 input:not([type=checkbox]),#s2 textarea,#s3 input,#s3 textarea').forEach(el=>{el.value=''});$('dest').selectedIndex=0;
  $('otherWrap').hidden=true;$('printDoc').replaceChildren();$('summary').replaceChildren();$('events').replaceChildren();$('results').replaceChildren();$('content').replaceChildren();$('urgent').replaceChildren();
  $('identity').open=false;$('extras').open=false;$('dictMsg').hidden=true;$('old').hidden=true;
- prior='';edited=false;prevDraft='';added=0;selected.clear();detected=[];maxStep=1;
+ prior='';edited=false;prevDraft='';added=0;selected.clear();detected=[];detectedDetails.clear();maxStep=1;
 }
 function example(){
  function fill(){reset();$('company').value='ОАО «Завод Пример»';addEvent('Работаю оператором станка в цехе № 2. С начала декабря в дневную смену над станком поднимается металлическая пыль. Вытяжка не работает. Респираторы нам не выдают. 10 декабря я сообщил об этом мастеру, но ответа пока не получил.');show(1);notify('Пример с вымышленными данными. Его можно изменить.')}
@@ -150,7 +150,8 @@ function analyse(){
  if(!facts().length){fields()[0].focus();$('warn').textContent='Расскажите хотя бы об одном случае или загрузите пример.';return false}
  const key=JSON.stringify([jurisdiction,...facts()]);
  if(prior!==key){
-  detected=matchRules(facts());selected=new Set(detected);prior=key;maxStep=2;
+  const matches=typeof matchRulesDetailed==='function'?matchRulesDetailed(facts()):matchRules(facts()).map(id=>({id,autoSelected:true}));
+  detectedDetails=new Map(matches.map(m=>[m.id,m]));detected=matches.map(m=>m.id);selected=new Set(matches.filter(m=>m.autoSelected).map(m=>m.id));prior=key;maxStep=2;
  }
  renderResults();show(2);return true
 }
@@ -175,10 +176,13 @@ function renderSummary(){
 }
 function renderResults(){
  const topics=rules.filter(r=>selected.has(r.id)||detected.includes(r.id));
- $('findIntro').textContent=detected.length?'По вашему описанию нашлись темы для проверки. Уберите лишние отметки. Совпадение по словам само по себе не доказывает нарушение.':selected.size?'Темы выбраны вручную. Проверьте, относятся ли эти нормы к вашей ситуации.':'Автоматических совпадений нет. Выберите темы вручную или составьте письмо по своим фактам без ссылок на статьи.';
- $('urgent').innerHTML=detected.includes('dismiss')||selected.has('dismiss')?(jurisdiction==='BY'?'<p class="notice">Спор об увольнении может требовать обращения в суд в течение месяца. Не ждите ответа на письмо, чтобы проверить срок по '+lawLink('tk','ст. 242 ТК')+'.</p>':'<p class="notice">При увольнении срочно проверьте сроки и порядок обращения по местным правилам. Жалоба не заменяет иск.</p>'):'';
+ $('findIntro').textContent=detected.length?'По описанию подобраны возможные темы: ясные отмечены, неоднозначные оставлены без отметки до уточнения. Проверьте каждую тему; совпадение не доказывает нарушение.':selected.size?'Темы выбраны вручную. Проверьте, относятся ли эти нормы к вашей ситуации.':'Уверенных совпадений нет. Уточните, что произошло, кто требовал какое действие и когда. Можно выбрать темы вручную или составить письмо без статей.';
+ $('urgent').innerHTML=detected.includes('dismiss')||selected.has('dismiss')?(jurisdiction==='BY'?'<p class="notice">Если речь действительно об увольнении, спор может требовать обращения в суд в течение месяца. Не ждите ответа на письмо, чтобы проверить срок по '+lawLink('tk','ст. 242 ТК')+'.</p>':'<p class="notice">При увольнении срочно проверьте сроки и порядок обращения по местным правилам. Жалоба не заменяет иск.</p>'):'';
  $('results').innerHTML=topics.map(r=>'<div class="rule"><label><input type="checkbox" value="'+r.id+'" '+(selected.has(r.id)?'checked':'')+'>'+r.title+'</label><div class="refs">'+sourceLinks(r)+'</div><p>'+topicForCountry(r,jurisdiction).note+'</p><div class="prompt">'+icon('info')+'<span>'+r.hint+'</span></div></div>').join('');
- $('results').querySelectorAll('input').forEach(el=>el.onchange=()=>{if(el.checked)selected.add(el.value);else selected.delete(el.value);countSelected()});
+ $('results').querySelectorAll('input').forEach(el=>{
+  const match=detectedDetails.get(el.value);if(match?.needsClarification){const note=document.createElement('p');note.className='notice';note.textContent='Уточните применимость: '+(match.reason||'не хватает однозначных фактов.');el.closest('.rule').insertBefore(note,el.closest('.rule').querySelector('.refs'))}
+  el.onchange=()=>{if(el.checked)selected.add(el.value);else selected.delete(el.value);countSelected()};
+ });
  countSelected()
 }
 function countSelected(){renderSummary();$('make').innerHTML=icon('file')+(selected.size?'Составить жалобу':'Составить без статей')}
@@ -228,7 +232,7 @@ function changeJurisdiction(code){
  if(!allCountries.includes(code))code='';
  if(code===jurisdiction){applyCountryUI();return}
  const apply=()=>{
-  jurisdiction=code;prefWrite('country',code);prior='';selected.clear();detected=[];edited=false;prevDraft='';maxStep=1;
+  jurisdiction=code;prefWrite('country',code);prior='';selected.clear();detected=[];detectedDetails.clear();edited=false;prevDraft='';maxStep=1;
   $('letter').value='';$('other').value='';$('dest').value='inspection';$('otherWrap').hidden=true;$('old').hidden=true;
   $('results').replaceChildren();$('urgent').replaceChildren();$('summary').replaceChildren();
   $('warn').textContent='';window.refreshEmployerCountry?.();applyCountryUI();show(1);

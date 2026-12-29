@@ -453,3 +453,11 @@ header>.precipEdges[data-kind=rain]{clip-path:inset(-1px 0 -25px 0)}
 @media print{.offlineInfo{display:none!important}}
 
 .betaNotice{font-size:.77rem;line-height:1.4;text-align:center;color:var(--muted);margin:10px auto 0;max-width:660px}
+/* Snow grains follow the actual outer shoulder and then fall in the screen gravity field. */
+.precipEdges[data-kind=snow]{z-index:8;overflow:visible;clip-path:inset(-18px -18px -18px -18px)}
+.precipEdges[data-kind=snow] .precipRunoff{top:0;left:0;animation:none;will-change:transform,opacity}
+.precipEdges[data-kind=rain] .precipRainDrop{top:0;left:0;animation:none;will-change:transform,opacity}
+header>.precipEdges[data-kind=snow]{clip-path:inset(-18px 0 -18px 0)}
+.weatherTiltTile{margin:10px 0 2px;padding:7px 10px 4px;border:1px solid var(--edge);border-radius:11px}
+.precipEdges[data-kind=rain]{clip-path:inset(-13px -18px -18px -18px)}
+header>.precipEdges[data-kind=rain]{clip-path:inset(-13px 0 -18px 0)}

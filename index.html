@@ -13,15 +13,16 @@
 <link rel="manifest" href="app.webmanifest">
 <title>ТрудПраво — помощник работника</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app.css?v=039">
-<script defer src="rules.js?v=031"></script>
-<script defer src="preferences.js?v=040"></script>
-<script defer src="export.js?v=031"></script><script defer src="app.js?v=040"></script>
-<script defer src="organizations.js?v=040"></script>
-<script defer src="company-ui.js?v=040"></script>
-<script defer src="weather.js?v=038"></script>
-<script defer src="snow.js?v=039"></script>
-<script defer src="offline.js?v=038"></script>
+<link rel="stylesheet" href="app.css?v=041">
+<script defer src="rules.js?v=041"></script>
+<script defer src="preferences.js?v=041"></script>
+<script defer src="export.js?v=031"></script><script defer src="app.js?v=041"></script>
+<script defer src="organizations.js?v=041"></script>
+<script defer src="company-ui.js?v=041"></script>
+<script defer src="submission.js?v=041"></script>
+<script defer src="weather.js?v=041"></script>
+<script defer src="snow.js?v=041"></script>
+<script defer src="offline.js?v=041"></script>
 </head>
 <body>
 <header><div class="wrap top">
@@ -48,7 +49,7 @@
 <div id="orgPanel" hidden>
 <div class="orgHead"><span id="orgStatus" role="status"></span><button class="plain small" id="dismissOrg" type="button" aria-label="Скрыть подсказки"><i data-icon="x"></i></button></div>
 <div id="orgList" role="listbox" aria-label="Найденные организации"></div>
-<div class="orgFoot"><button type="button" id="keepOrg" class="plain small">Ввести вручную</button><button type="button" id="askRegistry" class="plain blue small">Включить онлайн-поиск</button><button type="button" class="plain blue small" id="retryRegistry" hidden>Повторить поиск</button><a id="openRegistry" href="https://egr.gov.by/" target="_blank" rel="noopener noreferrer" hidden>Открыть ЕГР</a><a id="openMns" href="https://grp.nalog.gov.by/grp/" target="_blank" rel="noopener noreferrer" hidden>МНС</a><a id="webOrg" href="https://www.google.com/" target="_blank" rel="noopener noreferrer" hidden>Поиск в интернете</a></div>
+<div class="orgFoot"><button type="button" id="keepOrg" class="plain small">Ввести вручную</button><button type="button" id="askRegistry" class="plain blue small">Включить онлайн-поиск</button><button type="button" class="plain blue small" id="configureDadata">Подключить поиск по базе DaData</button><button type="button" class="plain blue small" id="retryRegistry" hidden>Повторить поиск</button><a id="openRegistry" href="https://egr.gov.by/" target="_blank" rel="noopener noreferrer" hidden>Открыть ЕГР</a><a id="openMns" href="https://grp.nalog.gov.by/grp/" target="_blank" rel="noopener noreferrer" hidden>МНС</a><a id="webOrg" href="https://www.google.com/" target="_blank" rel="noopener noreferrer" hidden>Поиск в интернете</a></div><p id="leadAttribution" class="orgHint" hidden style="padding:0 12px">Справочные названия: <a href="data/README.md" target="_blank" rel="noopener noreferrer">Companies.Directory · Overture · Foursquare · OpenStreetMap, лицензии и источники</a>. Не заменяют ЕГР.</p>
 </div>
 <div id="orgCard" hidden aria-live="polite"></div>
 </div>
@@ -87,6 +88,7 @@
 <p id="check" class="meta"></p>
 <div class="actions export"><button class="secondary" id="copy"><i data-icon="copy"></i>Скопировать</button><button class="primary" id="save"><i data-icon="download"></i>Скачать DOCX</button></div>
 <button class="secondary full" style="margin-top:10px" id="shareDoc" hidden><i data-icon="share"></i>Поделиться документом</button>
+<section id="submissionChannels" aria-labelledby="submissionTitle" style="margin-top:24px"></section>
 <div class="last"><button data-go="2" class="plain blue">К нормам</button><button class="plain" id="print"><i data-icon="print"></i>Печать / PDF</button></div>
 </section>
 </article>
@@ -98,7 +100,7 @@
 <button class="privacy" id="privacy"><i data-icon="lock"></i><span>Как защищены ваши данные</span></button>
 </aside>
 </div>
-<footer><span>ТрудПраво · Помощник работника</span><button class="plain" id="clear"><i data-icon="trash"></i>Очистить данные</button></footer>
+<footer><span>ТрудПраво · 0.4.1</span><button class="plain" id="clear"><i data-icon="trash"></i>Очистить данные</button></footer>
 </main>
 <dialog id="modal" aria-labelledby="modalHead"><div class="modalTop"><h2 id="modalHead"></h2><button id="close" class="plain" aria-label="Закрыть"><i data-icon="x"></i></button></div><div id="content"></div><div id="modalBtns"></div></dialog>
 <canvas id="snowPage" class="snowLayer" aria-hidden="true" hidden></canvas><div id="toast" role="status" hidden></div><div id="printDoc"></div>

@@ -1,14 +1,16 @@
 'use strict';
 // Local copy of the user's standalone web app. Never store external services,
 // sign-in responses, submissions, weather/registry lookups or complaint text.
-const VERSION='0.4.0';
+const VERSION='0.4.1';
 const PREFIX='trudpravo-offline-';
 const CACHE=PREFIX+VERSION;
 const root=new URL('./',self.registration.scope);
 const assets=[
- './','app.css?v=039','rules.js?v=031','preferences.js?v=040',
- 'export.js?v=031','app.js?v=040','organizations.js?v=040','company-ui.js?v=040',
- 'weather.js?v=038','snow.js?v=039','offline.js?v=038','app.webmanifest',
+ './','app.css?v=041','rules.js?v=041','preferences.js?v=041',
+ 'export.js?v=031','app.js?v=041','organizations.js?v=041','company-ui.js?v=041',
+ 'submission.js?v=041','org-index-worker.js?v=041',
+ ...Array.from({length:8},(_,i)=>'data/by-employer-names-'+(i+1)+'.json?v=041'),
+ 'weather.js?v=041','snow.js?v=041','offline.js?v=041','app.webmanifest',
  'logo.svg','work.svg','background-scales.svg','background-gavel.svg',
  'icon-180.png','icon-192.png','icon-512.png'
 ];
@@ -22,6 +24,7 @@ function validAsset(response,url){
  if(pathname.endsWith('.css'))return type.includes('text/css');
  if(pathname.endsWith('.png'))return type.includes('image/png');
  if(pathname.endsWith('.svg'))return type.includes('image/svg+xml');
+ if(pathname.endsWith('.json'))return /json/.test(type);
  if(pathname.endsWith('.webmanifest'))return /json|manifest/.test(type);
  return false;
 }
@@ -29,11 +32,16 @@ async function installApp(){
  const cache=await caches.open(CACHE);
  try{
   // Reject login pages and redirects masquerading as static resources.
-  for(const url of urls){
-   const response=await fetch(url,{credentials:'same-origin',cache:'reload',redirect:'error'});
-   if(!validAsset(response,url))throw Error('Invalid offline resource');
-   if(url===root.href && !(await response.clone().text()).includes('id="offlineInfo"'))throw Error('Not the app shell');
-   await cache.put(url,response);
+  // Small parallel batches preserve mobile startup time. Wait for every batch
+  // task before rollback so no failed install can repopulate a deleted cache.
+  for(let i=0;i<urls.length;i+=4){
+   const batch=await Promise.allSettled(urls.slice(i,i+4).map(async url=>{
+    const response=await fetch(url,{credentials:'same-origin',cache:'reload',redirect:'error'});
+    if(!validAsset(response,url))throw Error('Invalid offline resource');
+    if(url===root.href && !(await response.clone().text()).includes('id="offlineInfo"'))throw Error('Not the app shell');
+    await cache.put(url,response);
+   }));
+   if(batch.some(x=>x.status==='rejected'))throw Error('Incomplete offline batch');
   }
   await self.skipWaiting();
  }catch(error){await caches.delete(CACHE);throw error}

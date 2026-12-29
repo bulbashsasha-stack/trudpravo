@@ -47,12 +47,11 @@ const registryPage='https://egr.gov.by/';
 const orgForms=Object.keys(FORMS).map(k=>k.toLowerCase()).sort((a,b)=>b.length-a.length);
 const formPattern=new RegExp('^(?:'+orgForms.join('|')+')(?: |$)');
 const formSuffix=new RegExp(' (?:'+orgForms.join('|')+')$');
+const formReplacements=Object.entries(FORMS).sort((a,b)=>b[1].length-a[1].length).map(([key,value])=>[value.toLowerCase().replace(/ё/g,'е').replace(/[()]/g,'').replace(/\s+/g,' '),key.toLowerCase()]);
 function foldOrg(s){
  let v=String(s||'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/і/g,'и').replace(/ў/g,'у');
- for(const [key,value] of Object.entries(FORMS).sort((a,b)=>b[1].length-a[1].length)){
-  const name=value.toLowerCase().replace(/ё/g,'е').replace(/[()]/g,'').replace(/\s+/g,' ');
-  v=v.replace(/[()]/g,'').replace(name,key.toLowerCase());
- }
+ v=v.replace(/[()]/g,'');
+ for(const [name,key] of formReplacements)v=v.replace(name,key);
  // Correct visually identical mixed alphabets, not whole Latin brands.
  if(/[а-я]/.test(v))v=v.replace(/[aceopxykmhtb]/g,c=>({a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к',m:'м',h:'н',t:'т',b:'в'}[c]));
  return v.replace(/[^а-яa-z0-9]+/g,' ').trim().replace(/^(?:унп|unp) (?=[0-9 ]+$)/,'').slice(0,120);
@@ -205,7 +204,7 @@ function mnsList(raw,requested){
 }
 function mergeOrgResults(query,groups){
  // One identity per UNP. The official live record overrides a directory name; never auto-select it.
- const map=new Map(),priority={'Каталог':0,'Цифровой паспорт':1,'ЕГР':3,'МНС':2};
+ const map=new Map(),priority={'Каталог':0,'Цифровой паспорт':1,'DaData':2,'МНС':3,'ЕГР':4};
  for(const group of groups)for(const o of group){
   const old=map.get(o.id),item={...o,source:o.source||'Каталог'};
   if(!old){map.set(o.id,item);continue}
@@ -216,7 +215,13 @@ function mergeOrgResults(query,groups){
   for(const key of ['city','form','abbr','work','sector','history','staff','reg','status'])if(!merged[key])merged[key]=secondary[key]||'';
   map.set(o.id,merged);
  }
- return orgSearch(query,[...map.values()]).slice(0,30);
+ const combined=[...map.values()],ranked=orgSearch(query,combined),numeric=/^\d{9}$/.test(compactOrg(foldOrg(query)));
+ if(numeric)return ranked.filter(o=>o.unp===compactOrg(foldOrg(query))).slice(0,30);
+ const seen=new Set(ranked.map(o=>o.id));
+ // A real provider can recognize a trade name or typo which the local ranker has never seen.
+ // Retain provider-confirmed identities as explicitly approximate suggestions, not invented names.
+ const providerMatches=combined.filter(o=>!seen.has(o.id)&&o.source!=='Каталог').map(o=>({...o,approximate:true,rank:1}));
+ return [...ranked,...providerMatches].slice(0,30);
 }
 async function readOrgJson(url,signal){
  const response=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{Accept:'application/json'}});
@@ -225,24 +230,52 @@ async function readOrgJson(url,signal){
  const body=await response.text();if(body.length>1500000)throw Error('Response too large');return JSON.parse(body);
 }
 function passportURL(query){return passportOrigin+'/.well-known/search?'+new URLSearchParams({q:query,limit:'10',format:'json'})}
-async function searchEmployersOnline(query,signal){
+// DaData's documented BY full-text suggestions API is optional: each user supplies
+// their own API token in the current tab. Never embed or store a shared token.
+const dadataDocs='https://dadata.ru/suggestions/outward/party_by/';
+const dadataApi='https://suggestions.dadata.ru/suggestions/api/4_1/rs/';
+const dadataStatuses={ACTIVE:'Действующая',LIQUIDATING:'Ликвидируется',LIQUIDATED:'Ликвидирована',BANKRUPT:'Банкротство',SUSPENDED:'Деятельность приостановлена',REORGANIZING:'Реорганизация'};
+function ddDate(v){if(typeof v==='number'&&Number.isFinite(v)){const d=new Date(v);return Number.isNaN(+d)?'':d.toISOString().slice(0,10).split('-').reverse().join('.')}if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v))return v.slice(0,10).split('-').reverse().join('.');return ''}
+function dadataList(raw,requested=''){
+ if(!raw||!Array.isArray(raw.suggestions))throw Error('Unsupported DaData response');
+ const result=[],seen=new Set();
+ for(const row of raw.suggestions.slice(0,30)){
+  const d=row?.data;if(!d||d.type!=='LEGAL')continue;const unp=cleanOrgText(d.unp),name=cleanOrgText(d.short_name_ru)||cleanOrgText(d.full_name_ru)||cleanOrgText(d.short_name_by)||cleanOrgText(d.full_name_by),legal=cleanOrgText(d.full_name_ru)||cleanOrgText(d.full_name_by)||name;
+  if(!/^[1-9]\d{8}$/.test(unp)||!name||!legal||seen.has(unp)||requested&&unp!==requested)continue;
+  seen.add(unp);const o=legalEntry(unp,name,legal,cleanOrgText(d.address),'DaData',[{title:'DaData — сведения из ЕГР',url:dadataDocs},{title:'Проверить УНП в МНС',url:mnsURL(unp)},{title:'ЕГР Беларуси',url:registryPage}]);
+  o.aliases=[d.short_name_by,d.full_name_by,d.trade_name_ru,d.trade_name_by].map(v=>cleanOrgText(v)).filter(Boolean);
+  o.reg=ddDate(d.registration_date);o.sector=cleanOrgText(d.oked_name);const status=dadataStatuses[d.status];if(status)o.status=status+' · по DaData'+(ddDate(d.actuality_date)?' · сведения '+ddDate(d.actuality_date):'');
+  result.push(o);
+ }
+ return result;
+}
+async function dadataSearch(query,token,signal){
+ if(!/^[A-Za-z0-9_-]{20,128}$/.test(token))throw Error('Invalid DaData token');
+ const numeric=/^\d{9}$/.test(query),endpoint=dadataApi+(numeric?'findById':'suggest')+'/party_by';
+ const response=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{'Content-Type':'application/json','Accept':'application/json','Authorization':'Token '+token},body:JSON.stringify({query,count:15,filters:[{type:'LEGAL'}]})});
+ if(!response.ok)throw Error('HTTP '+response.status);if(!/json/i.test(response.headers.get('content-type')||''))throw Error('Unexpected response type');
+ const body=await response.text();if(body.length>1500000)throw Error('Response too large');return dadataList(JSON.parse(body),numeric?query:'');
+}
+
+async function searchEmployersOnline(query,signal,options={}){
  const variants=registryVariants(query);if(!variants.length)return {groups:[],available:[],unavailable:[]};
  const numeric=/^\d{9}$/.test(variants[0]);
  const providers=[{label:'ЕГР',url:registryURL,parse:raw=>registryList(raw).map(o=>({...o,source:'ЕГР'}))},
   numeric?{label:'МНС',url:mnsURL,parse:raw=>mnsList(raw,variants[0])}:{label:'Цифровой паспорт',url:passportURL,parse:passportList}];
+ if(options.dadataToken)providers.push({label:'DaData',custom:v=>dadataSearch(v,options.dadataToken,signal)});
  const tasks=providers.map(async provider=>{
   let responded=false,out=[];
   try{
    for(const v of variants){
     if(signal.aborted)throw Error('Aborted');
-    const data=await readOrgJson(provider.url(v),signal);responded=true;
-    out.push(...provider.parse(data));
-    if(orgSearch(query,out).length)break;
+    const rows=provider.custom?await provider.custom(v):provider.parse(await readOrgJson(provider.url(v),signal));responded=true;
+    out.push(...rows);
+    if(orgSearch(query,out).length||provider.custom&&out.length)break;
    }
    return {label:provider.label,results:out,ok:true};
-  }catch{return {label:provider.label,results:out,ok:responded&&out.length>0}}
+  }catch(err){return {label:provider.label,results:out,ok:responded&&out.length>0,error:provider.label==='DaData'&&/HTTP 401|HTTP 403/i.test(String(err))?'token':''}}
  });
- const results=await Promise.all(tasks);return {groups:results.map(x=>x.results),available:results.filter(x=>x.ok).map(x=>x.label),unavailable:results.filter(x=>!x.ok).map(x=>x.label)};
+ const results=await Promise.all(tasks);return {groups:results.map(x=>x.results),available:results.filter(x=>x.ok).map(x=>x.label),unavailable:results.filter(x=>!x.ok).map(x=>x.label),dadataTokenError:results.some(x=>x.error==='token')};
 }
 
 function employerAction(action,raw) {

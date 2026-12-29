@@ -34,7 +34,7 @@
   busy=true;error='';render();
   try{
    await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
-   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),25000))]);
+   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),45000))]);
    // Wait briefly for the new service worker to claim the open page.
    for(let i=0;i<20&&!navigator.serviceWorker.controller;i++)await new Promise(r=>setTimeout(r,150));
   }catch{error='Не удалось сохранить приложение. Проверь доступ к сайту и попробуй снова.'}
