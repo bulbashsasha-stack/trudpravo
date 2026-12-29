@@ -1,0 +1,20 @@
+'use strict';
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+const ctx=vm.createContext({URL,URLSearchParams,console});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'..','organizations.js'),'utf8'),ctx);
+const top=q=>ctx.orgSearch(q)[0];
+let checked=0;function check(cond,msg){assert.ok(cond,msg);checked++}
+for(const q of ['ОАО «Смолевичи Бройлер»','Смолевичибройлер','ООО Смолевичибройлер','СМОЛЕВИЧИ-БРОЙЛЕР','ОАОСмолевичибройлер','смолевичи брйолер','смолевчи бройлр','смолвичибройлер','смлевич','смолевичи брой','Smolevichi broiler','cvjktdbxb,hjqkth','Смалявічы Бройлер','600046788','600 046 788','УНП 600046788'])check(top(q)?.unp==='600046788',q);
+for(const q of ['600046789','999999999','zzzzzzzzzz'])check(!ctx.orgSearch(q).length,q);
+check(top('ООО Смолевичибройлер').approximate,'wrong legal form indicated');check(top('смолевчи бройлр').approximate,'typo indicated');check(top('cvjktdbxb,hjqkth').approximate,'layout indicated');check(top('Базтюб').name==='БАЗтьюб','existing company alias');check(top('Белтелком').name==='Белтелеком','existing typo');check(top('МТЗ').name==='МТЗ','short name');check(ctx.registryVariants('600 046 788')[0]==='600046788','exact number plan');check(ctx.registryVariants('600046').length===0,'no partial numeric query');check(ctx.registryVariants('ОАО «Смолевичи Бройлер»')[0]==='смолевичи бройлер','remove legal form and punctuation');check(ctx.registryVariants('смолевичи брйолер').includes('смолевичи'),'try distinctive token');
+const mns={row:{vunp:'600046788',vnaimp:'Открытое акционерное общество "Смолевичи Бройлер"',vnaimk:'ОАО "Смолевичи Бройлер"',vpadres:'п. Октябрьский',dreg:'1994-04-26',vkods:'Действующий'}};
+const mnsRow=ctx.mnsList(mns,'600046788')[0];check(mnsRow?.source==='МНС'&&mnsRow.history.includes('26.04.1994'),'MNS date meaning');check(!ctx.mnsList(mns,'600046789').length,'reject wrong result UNP');check(!ctx.mnsList({row:{...mns.row,vnaimk:'Иван Иванов',vnaimp:'Иван Иванов'}},'600046788').length,'do not return private person');
+const valid={url:'https://digitalpassport.by/600046285-aist',schema_object:{'@type':'Organization',name:'ОДО «АИСТ» Смолевичского района',legalName:'Общество с дополнительной ответственностью «АИСТ» Смолевичского района',taxID:'600046285',address:{addressCountry:'BY',addressLocality:'Остров'}}};
+const passport=ctx.passportList({ok:true,results:[valid,{...valid,url:'https://example.com/600046285-aist'},{...valid,schema_object:{...valid.schema_object,taxID:'6000462853'}},{...valid,schema_object:{...valid.schema_object,address:{addressCountry:'PL'}}}]});check(passport.length===1&&passport[0].unp==='600046285','source validation');check(ctx.orgSearch('АИСТ',passport)[0]?.unp==='600046285','new organization outside catalogue');
+check(ctx.mergeOrgResults('Смолевичи Бройлер',[ctx.orgSearch('Смолевичи Бройлер'),[mnsRow]]).length===1,'dedup UNP');check(ctx.mergeOrgResults('Смолевичи Бройлер',[ctx.orgSearch('Смолевичи Бройлер'),[mnsRow]])[0].source==='МНС','official source priority');
+(async()=>{let calls=[];ctx.fetch=async (url,options)=>{calls.push(url);assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');if(url.startsWith('https://egr.gov.by/'))throw Error('offline');return {ok:true,headers:{get:()=> 'application/json'},text:async()=>JSON.stringify({ok:true,results:[valid]})}};
+ const result=await ctx.searchEmployersOnline('АИСТ',new AbortController().signal);check(result.unavailable.includes('ЕГР'),'partial provider failure');check(result.available.includes('Цифровой паспорт'),'independent provider');check(ctx.mergeOrgResults('АИСТ',result.groups)[0].unp==='600046285','live-path result merging');check(calls.length===2,'bounded requests');console.log(`${checked} checks passed`);
+})().catch(err=>{console.error(err);process.exitCode=1});

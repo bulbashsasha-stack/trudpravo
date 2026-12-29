@@ -38,23 +38,37 @@ const DIRECTORY = [
 {"name":"АМКОДОР","legal":"ОАО «АМКОДОР» — управляющая компания холдинга","abbr":"ОАО","form":"Открытое акционерное общество","city":"Минск","aliases":["Амкодор","amkodor"],"sector":"Машиностроение","work":"Техника для строительства и других работ.","history":"","staff":"","unp":"100135676","reg":"04.04.1991","sources":[{"title":"sheets.by","url":"https://sheets.by/unp/100135676"}],"id":"100135676","status":""},
 {"name":"Борисовский завод медицинских препаратов","legal":"ОАО «Борисовский завод медицинских препаратов»","abbr":"ОАО","form":"Открытое акционерное общество","city":"Борисов","aliases":["БЗМП","Борисовский завод медпрепаратов","боримед"],"sector":"Фармацевтика","work":"Производство лекарственных препаратов.","history":"","staff":"","unp":"600125834","reg":"21.10.1996","sources":[{"title":"contragento.by","url":"https://contragento.by/company/600125834"},{"title":"24farm.ru","url":"https://www.24farm.ru/firms/61/"}],"id":"600125834","status":""},
 {"name":"Амета-Электрод","legal":"ООО «Амета-Электрод»","abbr":"ООО","form":"Общество с ограниченной ответственностью","city":"Светлогорск","aliases":["Амета","Светлогорский завод сварочных электродов","амета электрод","arcus","аркус"],"sector":"Сварочные материалы","work":"Производство и продажа сварочных электродов.","history":"Завод работает с 2005 года","staff":"141 в компании · 2024 г.","unp":"","reg":"Февраль 2023","sources":[{"title":"arcus.ru","url":"https://arcus.ru/svetlogorskij-zavod-svarochnyh-elektrodov-ameta-elektrod/"},{"title":"news.zerkalo.io","url":"https://news.zerkalo.io/economics/107136.html"},{"title":"belpromforum.by","url":"https://belpromforum.by/spis/nov/ameta.html?ml=1"}],"id":"local-ameta","status":""},
-{"name":"БАЗтьюб","legal":"ООО «БАЗтьюб»","abbr":"ООО","form":"Общество с ограниченной ответственностью","city":"Жодино, Минская область","aliases":["БАЗтьюб","БАЗ тьюб","Базтюб","Базтуб","Базцьюб","baztube","baztyub","baz tube"],"sector":"Металлообработка, производство стальных труб","work":"Стальные холоднотянутые трубы для гидроцилиндров, карданных валов, нефтегазовой отрасли и общего назначения.","history":"В 2024 году компания сообщала о проекте нового завода в СЭЗ «Минск».","staff":"","unp":"691738570","reg":"03.09.2020 (по справочнику Контрагенто; сверить в ЕГР)","sources":[{"title":"Официальный сайт БАЗ","url":"https://baz.by/llcs/baztube.html"},{"title":"Контрагенто — реквизиты","url":"https://contragento.by/company/691738570"},{"title":"ASER — проект резидента СЭЗ","url":"https://aser.by/press-centr/novyj-rezident-sez-minsk/"}],"id":"691738570","status":""}
+{"name":"БАЗтьюб","legal":"ООО «БАЗтьюб»","abbr":"ООО","form":"Общество с ограниченной ответственностью","city":"Жодино, Минская область","aliases":["БАЗтьюб","БАЗ тьюб","Базтюб","Базтуб","Базцьюб","baztube","baztyub","baz tube"],"sector":"Металлообработка, производство стальных труб","work":"Стальные холоднотянутые трубы для гидроцилиндров, карданных валов, нефтегазовой отрасли и общего назначения.","history":"В 2024 году компания сообщала о проекте нового завода в СЭЗ «Минск».","staff":"","unp":"691738570","reg":"03.09.2020 (по справочнику Контрагенто; сверить в ЕГР)","sources":[{"title":"Официальный сайт БАЗ","url":"https://baz.by/llcs/baztube.html"},{"title":"Контрагенто — реквизиты","url":"https://contragento.by/company/691738570"},{"title":"ASER — проект резидента СЭЗ","url":"https://aser.by/press-centr/novyj-rezident-sez-minsk/"}],"id":"691738570","status":""},
+{"name":"Смолевичи Бройлер","legal":"ОАО «Смолевичи Бройлер»","abbr":"ОАО","form":"Открытое акционерное общество","city":"п. Октябрьский, Смолевичский район","aliases":["Смолевичибройлер","Смалявічы Бройлер","Смолевичи-Бройлер","Smolevichi Broyler","Smolevichi Broiler"],"sector":"Пищевая промышленность","work":"Переработка мяса сельскохозяйственной птицы.","history":"На учёте в МНС с 26.04.1994.","staff":"","unp":"600046788","reg":"14.10.1996 (по справочнику; сверить в ЕГР)","sources":[{"title":"МНС — данные по УНП","url":"https://grp.nalog.gov.by/api/grp-public/data?unp=600046788&charset=UTF-8&type=json"},{"title":"Контрагенто — регистрация","url":"https://contragento.by/company/600046788"},{"title":"Emitent.info — деятельность","url":"https://emitent.info/issuers/2403"}],"id":"600046788","status":"Действующий по МНС, проверено 29.12.2026"}
 ];
-const FORMS = {"ОАО":"Открытое акционерное общество","ЗАО":"Закрытое акционерное общество","ООО":"Общество с ограниченной ответственностью","СП ООО":"Совместное предприятие в форме ООО","СП ОАО":"Совместное предприятие в форме ОАО","СП ЗАО":"Совместное предприятие в форме ЗАО","СОАО":"Совместное открытое акционерное общество","СЗАО":"Совместное закрытое акционерное общество","СООО":"Совместное общество с ограниченной ответственностью","УП":"Унитарное предприятие","РУП":"Республиканское унитарное предприятие"};
+const FORMS = {"ОАО":"Открытое акционерное общество","ЗАО":"Закрытое акционерное общество","ООО":"Общество с ограниченной ответственностью","СП ООО":"Совместное предприятие в форме ООО","СП ОАО":"Совместное предприятие в форме ОАО","СП ЗАО":"Совместное предприятие в форме ЗАО","СОАО":"Совместное открытое акционерное общество","СЗАО":"Совместное закрытое акционерное общество","СООО":"Совместное общество с ограниченной ответственностью","УП":"Унитарное предприятие","РУП":"Республиканское унитарное предприятие","ОДО":"Общество с дополнительной ответственностью","КФХ":"Крестьянское (фермерское) хозяйство","ГП":"Государственное предприятие","ГУ":"Государственное учреждение","ГУО":"Государственное учреждение образования","ЧУП":"Частное унитарное предприятие","КУП":"Коммунальное унитарное предприятие"};
 const registryPage='https://egr.gov.by/';
+// Search only verified identities. Names may be approximate; numbers never are.
+const orgForms=Object.keys(FORMS).map(k=>k.toLowerCase()).sort((a,b)=>b.length-a.length);
+const formPattern=new RegExp('^(?:'+orgForms.join('|')+')(?: |$)');
+const formSuffix=new RegExp(' (?:'+orgForms.join('|')+')$');
 function foldOrg(s){
- return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/і/g,'и')
-   .replace(/открытое акционерное общество/g,'оао')
-   .replace(/закрытое акционерное общество/g,'зао')
-   .replace(/общество с ограниченной ответственностью/g,'ооо')
-   .replace(/[^а-яa-z0-9]+/g,' ').trim();
+ let v=String(s||'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/і/g,'и').replace(/ў/g,'у');
+ for(const [key,value] of Object.entries(FORMS).sort((a,b)=>b[1].length-a[1].length)){
+  const name=value.toLowerCase().replace(/ё/g,'е').replace(/[()]/g,'').replace(/\s+/g,' ');
+  v=v.replace(/[()]/g,'').replace(name,key.toLowerCase());
+ }
+ // Correct visually identical mixed alphabets, not whole Latin brands.
+ if(/[а-я]/.test(v))v=v.replace(/[aceopxykmhtb]/g,c=>({a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к',m:'м',h:'н',t:'т',b:'в'}[c]));
+ return v.replace(/[^а-яa-z0-9]+/g,' ').trim().replace(/^(?:унп|unp) (?=[0-9 ]+$)/,'').slice(0,120);
 }
-// Restricted Damerau-Levenshtein: a transposition counts as one typo.
-// Numeric identifiers are never fuzzy-matched, and short queries use prefix matches only.
+const compactOrg=s=>s.replace(/ /g,'');
+function bareOrg(s){
+ const q=foldOrg(s);return q.replace(formPattern,'').replace(formSuffix,'').trim().replace(/^(?:сзао|сооо|соао|оао|ооо|зао|чуп|руп|куп|одо|гуо)(?=[а-я]{4})/,'');
+}
+function queryOrgForm(s){const q=foldOrg(s);return q.match(formPattern)?.[0].trim()||q.match(formSuffix)?.[0].trim()||q.match(/^(?:сзао|сооо|соао|оао|ооо|зао|чуп|руп|куп|одо|гуо)(?=[а-я]{4})/)?.[0]||''}
+function keyboardOrg(s){const en='qwertyuiop[]asdfghjkl;\'zxcvbnm,.`',ru='йцукенгшщзхъфывапролджэячсмитьбюё';return [...s].map(c=>{const i=en.indexOf(c);return i>=0?ru[i]:c}).join('')}
+const translitMap={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+function translitOrg(s){return [...s].map(c=>translitMap[c]??c).join('')}
 function orgDistance(a,b){
- const row=Array.from({length:b.length+1},(_,j)=>j), d=[row];
+ const d=[Array.from({length:b.length+1},(_,j)=>j)];
  for(let i=1;i<=a.length;i++){
-  const cur=[i]; d.push(cur);
+  const cur=[i];d.push(cur);
   for(let j=1;j<=b.length;j++){
    cur[j]=Math.min(d[i-1][j]+1,cur[j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])cur[j]=Math.min(cur[j],d[i-2][j-2]+1);
@@ -62,36 +76,60 @@ function orgDistance(a,b){
  }
  return d[a.length][b.length];
 }
-function orgSearch(query){
- const q=foldOrg(query).slice(0,120), compact=q.replace(/ /g,'');
- if(compact.length<2)return [];
- const words=q.split(' '), numeric=/^\d+$/.test(compact), prep=xs=>xs.map(foldOrg);
- return DIRECTORY.map(o=>{
-  const names=prep([o.name,o.legal,...o.aliases]), key=foldOrg(o.abbr);
-  const fields=[...names,key,foldOrg(o.city),o.unp,foldOrg(o.sector),foldOrg(o.work)];
-  const tokens=fields.join(' ').split(' ');
-  let rank=0, approximate=false;
-  if(o.unp===compact||names.includes(q))rank=100;
-  else if(names.some(v=>v.startsWith(q)||v.replace(/ /g,'').startsWith(compact)))rank=80;
-  else if(o.unp.startsWith(compact)||key===q)rank=74;
-  else if(words.every(w=>tokens.some(t=>t.startsWith(w))))rank=65;
-  else if(compact.length>=3&&names.some(v=>v.replace(/ /g,'').includes(compact)))rank=55;
-  else if(compact.length>=4&&fields.some(v=>v.includes(q)))rank=40;
-  else if(!numeric&&!/\d/.test(compact)&&compact.length>=5){
-   const bare=q.replace(/^(?:ооо|оао|зао|руп|уп) /,'').replace(/ /g,'');
-   const max=bare.length>=9?2:1;
-   if(bare.length>=5){
-    const choices=names.flatMap(v=>[v.replace(/^(?:ооо|оао|зао|руп|уп) /,'').replace(/ /g,''),...v.split(' ')]);
-    let best=99;
-    for(const v of choices){
-     if(v.length<4||Math.abs(v.length-bare.length)>max)continue;
-     best=Math.min(best,orgDistance(bare,v));
-    }
-    if(best<=max){rank=30-best;approximate=true;}
+function fuzzyLimit(n){return n<4?0:n<8?1:n<14?2:n<22?3:4}
+function closeOrg(q,n){
+ const max=fuzzyLimit(q.length);if(!max||n.length<3)return 99;
+ let best=Math.abs(q.length-n.length)<=max?orgDistance(q,n):99;
+ // A typo in an unfinished word can still produce a useful suggestion.
+ if(q.length>=5&&n.length>q.length){for(let k=Math.max(4,q.length-max);k<=Math.min(n.length,q.length+max);k++)best=Math.min(best,orgDistance(q,n.slice(0,k))+.25)}
+ return best<=max+.25?best:99;
+}
+function orgRank(query,o){
+ const folded=foldOrg(query),bare=bareOrg(query),q=compactOrg(bare),full=compactOrg(folded);
+ if(full.length<2)return null;
+ const id=String(o.unp||'');
+ if(/^\d+$/.test(full))return id&&id===full?{rank:120,approximate:false}:full.length<9&&id.startsWith(full)?{rank:78,approximate:false}:null;
+ const form=queryOrgForm(query),actual=foldOrg(o.abbr),conflict=!!form&&!!actual&&form!==actual;
+ if(!q)return actual===folded?{rank:55,approximate:false}:null;
+ const names=[o.name,o.legal,...(o.aliases||[])].filter(Boolean).map(bareOrg).filter(Boolean);
+ const original=[o.name,o.legal,...(o.aliases||[])].map(foldOrg);
+ let result={rank:0,approximate:false};
+ function offer(rank,approximate){rank-=conflict?8:0;if(rank>result.rank)result={rank,approximate:approximate||conflict}}
+ if(original.includes(folded))offer(110,false);
+ const variants=[{v:bare,penalty:0}];
+ if(/^[a-z ]+$/.test(bare)){variants.push({v:bareOrg(keyboardOrg(String(query).toLowerCase())),penalty:14});}
+ for(const {v,penalty} of variants){
+  const x=compactOrg(v);if(x.length<2)continue;
+  for(const name of names){
+   const nc=compactOrg(name);
+   if(nc===x)offer(106-penalty,!!penalty);
+   else if(nc.startsWith(x))offer(90-penalty,!!penalty);
+   else if(v.split(' ').every(w=>name.split(' ').some(t=>t.startsWith(w))))offer(82-penalty,!!penalty);
+   else if(x.length>=4&&nc.includes(x))offer(68-penalty,!!penalty);
+   if(!/\d/.test(x))for(const t of [nc,...name.split(' ')]){const d=closeOrg(x,t);if(d!==99)offer(53-d*5-penalty,true);if(x.length===3&&t.length===3&&(x[0]+x[2]+x[1]===t||x[1]+x[0]+x[2]===t))offer(39-penalty,true)}
+   if(/^[a-z ]+$/.test(v)&&/[а-я]/.test(name)){
+    const latin=compactOrg(translitOrg(name));
+    if(latin===x)offer(94,true);else if(latin.startsWith(x))offer(79,true);else{const d=closeOrg(x,latin);if(d!==99)offer(47-d*5,true)}
    }
   }
-  return {o,rank,approximate};
- }).filter(x=>x.rank).sort((a,b)=>b.rank-a.rank).map(x=>({...x.o,approximate:x.approximate}));
+ }
+ if(!result.rank&&q.length>=4&&[o.city,o.sector,o.work].some(s=>foldOrg(s).includes(bare)))offer(28,true);
+ return result.rank?result:null;
+}
+function orgSearch(query,entries=DIRECTORY){
+ return entries.map(o=>({o,m:orgRank(query,o)})).filter(x=>x.m).sort((a,b)=>b.m.rank-a.m.rank||a.o.name.localeCompare(b.o.name,'ru')).map(x=>({...x.o,...x.m}));
+}
+function registryVariants(query){
+ const folded=foldOrg(query),bare=bareOrg(query),id=compactOrg(folded);
+ if(/^\d+$/.test(id))return id.length===9?[id]:[];
+ if(bare.length<3||!/[а-яa-z]/.test(bare))return [];
+ const queries=[bare];
+ // Search a distinctive word/prefix if the whole phrase had a typo or was joined.
+ const words=bare.split(' ').filter(x=>x.length>=4).sort((a,b)=>b.length-a.length);
+ if(/^[a-z ]+$/.test(bare))queries.push(bareOrg(keyboardOrg(String(query).toLowerCase())));
+ else if(words.length>1)queries.push(words[0]);
+ else if(bare.length>=7)queries.push(bare.slice(0,Math.min(7,bare.length-2)));
+ return [...new Set(queries.filter(x=>x.length>=3))].slice(0,2);
 }
 function registryURL(query){
  const q=query.trim().replace(/\s+/g,' ');
@@ -135,6 +173,78 @@ function registryList(raw){
  if(rows.length&&!result.length)throw Error('No matching legal entities');
  return result;
 }
+// A second independent public, documented search source. It is not the full EGR.
+const passportOrigin='https://digitalpassport.by';
+const mnsPortal='https://grp.nalog.gov.by/grp/';
+function mnsURL(unp){return /^[1-9]\d{8}$/.test(unp)?'https://grp.nalog.gov.by/api/grp-public/data?unp='+unp+'&charset=UTF-8&type=json':''}
+function cleanOrgText(v,max=250){return (typeof v==='string'||typeof v==='number')?String(v).replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,max):''}
+function legalEntry(unp,name,legal,city,source,sources){
+ const abbr=Object.keys(FORMS).sort((a,b)=>b.length-a.length).find(k=>queryOrgForm(name)===foldOrg(k)||queryOrgForm(legal)===foldOrg(k))||'';
+ return {id:unp,unp,name,legal,city,abbr,form:FORMS[abbr]||'',aliases:[],sector:'',work:'',history:'',staff:'',reg:'',status:'',source,sources};
+}
+function passportList(raw){
+ if(raw?.ok!==true||!Array.isArray(raw.results))throw Error('Unsupported directory response');
+ const entries=[],seen=new Set();
+ for(const row of raw.results.slice(0,10)){
+  const obj=row?.schema_object;if(!obj||obj['@type']!=='Organization'||obj.address?.addressCountry!=='BY')continue;
+  const unp=cleanOrgText(obj.taxID),name=cleanOrgText(obj.name),legal=cleanOrgText(obj.legalName)||name;
+  if(!/^[1-9]\d{8}$/.test(unp)||!name||!legal||seen.has(unp)||/^(ип\b|индивидуальный предприниматель)/i.test(legal))continue;
+  let page;try{page=new URL(row.url)}catch{continue}
+  if(page.origin!==passportOrigin||!new RegExp('^/'+unp+'(?:-[a-z0-9-]+)?/?$','i').test(page.pathname)||page.username||page.password)continue;
+  seen.add(unp);entries.push(legalEntry(unp,name,legal,cleanOrgText(obj.address.addressLocality),'Цифровой паспорт',[{title:'Цифровой паспорт — источник',url:page.origin+page.pathname},{title:'Проверить УНП в МНС',url:mnsURL(unp)}]));
+ }
+ return entries;
+}
+function mnsList(raw,requested){
+ if(raw?.row==null){if(raw&&Object.hasOwn(raw,'row'))return [];throw Error('Unsupported MNS response')}
+ const row=raw.row,unp=cleanOrgText(row.vunp),name=cleanOrgText(row.vnaimk),legal=cleanOrgText(row.vnaimp)||name;
+ if(unp!==requested||!name||!legal||!queryOrgForm(name)&&!queryOrgForm(legal))return [];
+ const result=legalEntry(unp,name,legal,cleanOrgText(row.vpadres),'МНС',[{title:'МНС — данные по УНП',url:mnsURL(unp)}]);
+ const date=cleanOrgText(row.dreg);if(/^\d{4}-\d{2}-\d{2}$/.test(date))result.history='На учёте в МНС с '+date.split('-').reverse().join('.');
+ const status=cleanOrgText(row.vkods);if(status)result.status=status+' по МНС';return [result];
+}
+function mergeOrgResults(query,groups){
+ // One identity per UNP. The official live record overrides a directory name; never auto-select it.
+ const map=new Map(),priority={'Каталог':0,'Цифровой паспорт':1,'ЕГР':3,'МНС':2};
+ for(const group of groups)for(const o of group){
+  const old=map.get(o.id),item={...o,source:o.source||'Каталог'};
+  if(!old){map.set(o.id,item);continue}
+  const prefer=(priority[item.source]??0)>(priority[old.source]??0),primary=prefer?item:old,secondary=prefer?old:item;
+  const sources=[...(primary.sources||[]),...(secondary.sources||[])].filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i);
+  // Retain the verified local explanation when online source returns only basic identity.
+  const merged={...secondary,...primary,sources,aliases:[...new Set([...(primary.aliases||[]),...(secondary.aliases||[])])]};
+  for(const key of ['city','form','abbr','work','sector','history','staff','reg','status'])if(!merged[key])merged[key]=secondary[key]||'';
+  map.set(o.id,merged);
+ }
+ return orgSearch(query,[...map.values()]).slice(0,30);
+}
+async function readOrgJson(url,signal){
+ const response=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{Accept:'application/json'}});
+ if(!response.ok)throw Error('HTTP '+response.status);
+ const type=response.headers.get('content-type')||'';if(!/json/i.test(type))throw Error('Unexpected response type');
+ const body=await response.text();if(body.length>1500000)throw Error('Response too large');return JSON.parse(body);
+}
+function passportURL(query){return passportOrigin+'/.well-known/search?'+new URLSearchParams({q:query,limit:'10',format:'json'})}
+async function searchEmployersOnline(query,signal){
+ const variants=registryVariants(query);if(!variants.length)return {groups:[],available:[],unavailable:[]};
+ const numeric=/^\d{9}$/.test(variants[0]);
+ const providers=[{label:'ЕГР',url:registryURL,parse:raw=>registryList(raw).map(o=>({...o,source:'ЕГР'}))},
+  numeric?{label:'МНС',url:mnsURL,parse:raw=>mnsList(raw,variants[0])}:{label:'Цифровой паспорт',url:passportURL,parse:passportList}];
+ const tasks=providers.map(async provider=>{
+  let responded=false,out=[];
+  try{
+   for(const v of variants){
+    if(signal.aborted)throw Error('Aborted');
+    const data=await readOrgJson(provider.url(v),signal);responded=true;
+    out.push(...provider.parse(data));
+    if(orgSearch(query,out).length)break;
+   }
+   return {label:provider.label,results:out,ok:true};
+  }catch{return {label:provider.label,results:out,ok:responded&&out.length>0}}
+ });
+ const results=await Promise.all(tasks);return {groups:results.map(x=>x.results),available:results.filter(x=>x.ok).map(x=>x.label),unavailable:results.filter(x=>!x.ok).map(x=>x.label)};
+}
+
 function employerAction(action,raw) {
  const input=JSON.parse(raw);
  if(action==='all')return JSON.stringify([...DIRECTORY].sort((a,b)=>a.name.localeCompare(b.name,'ru')));

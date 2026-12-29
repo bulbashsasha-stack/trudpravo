@@ -15,10 +15,10 @@
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css?v=039">
 <script defer src="rules.js?v=031"></script>
-<script defer src="preferences.js?v=032"></script>
-<script defer src="export.js?v=031"></script><script defer src="app.js?v=038"></script>
-<script defer src="organizations.js?v=031"></script>
-<script defer src="company-ui.js?v=031"></script>
+<script defer src="preferences.js?v=040"></script>
+<script defer src="export.js?v=031"></script><script defer src="app.js?v=040"></script>
+<script defer src="organizations.js?v=040"></script>
+<script defer src="company-ui.js?v=040"></script>
 <script defer src="weather.js?v=038"></script>
 <script defer src="snow.js?v=039"></script>
 <script defer src="offline.js?v=038"></script>
@@ -48,7 +48,7 @@
 <div id="orgPanel" hidden>
 <div class="orgHead"><span id="orgStatus" role="status"></span><button class="plain small" id="dismissOrg" type="button" aria-label="Скрыть подсказки"><i data-icon="x"></i></button></div>
 <div id="orgList" role="listbox" aria-label="Найденные организации"></div>
-<div class="orgFoot"><button type="button" id="keepOrg" class="plain small">Ввести вручную</button><button type="button" id="askRegistry" class="plain blue small">Искать в ЕГР</button><a id="openRegistry" href="https://egr.gov.by/" target="_blank" rel="noopener noreferrer" hidden>Открыть ЕГР</a></div>
+<div class="orgFoot"><button type="button" id="keepOrg" class="plain small">Ввести вручную</button><button type="button" id="askRegistry" class="plain blue small">Включить онлайн-поиск</button><button type="button" class="plain blue small" id="retryRegistry" hidden>Повторить поиск</button><a id="openRegistry" href="https://egr.gov.by/" target="_blank" rel="noopener noreferrer" hidden>Открыть ЕГР</a><a id="openMns" href="https://grp.nalog.gov.by/grp/" target="_blank" rel="noopener noreferrer" hidden>МНС</a><a id="webOrg" href="https://www.google.com/" target="_blank" rel="noopener noreferrer" hidden>Поиск в интернете</a></div>
 </div>
 <div id="orgCard" hidden aria-live="polite"></div>
 </div>

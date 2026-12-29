@@ -42,7 +42,7 @@ function applyCountryUI(){
  localRegistry.hidden=jurisdiction==='BY'||!countryRegistry[jurisdiction];
  if(!localRegistry.hidden)localRegistry.href=countryRegistry[jurisdiction];
  document.getElementById('company').placeholder=jurisdiction==='BY'?'Название, бренд или УНП':'Название организации';
- document.getElementById('orgHelp').textContent=jurisdiction==='BY'?'Подсказки от двух символов, включая опечатки. Можно вписать вручную.':jurisdiction?'Впишите юридическое название из договора. Встроенный каталог этой страны пока не подключён.':'Сначала подтвердите страну работы.';
+ document.getElementById('orgHelp').textContent=jurisdiction==='BY'?'Подсказки от двух символов, включая опечатки. Онлайн-поиск можно включить отдельно.':jurisdiction?'Впишите юридическое название из договора. Встроенный каталог этой страны пока не подключён.':'Сначала подтвердите страну работы.';
 }
 function fillCountrySelect(){
  const select=document.getElementById('regionSelect');
