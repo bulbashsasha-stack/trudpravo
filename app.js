@@ -51,7 +51,7 @@ $('book').onclick=()=>{
  alertBox('Правовой справочник','<div class="info"><p id="bookNotice"></p>'+sources+'<h2>Все темы ('+rules.length+')</h2>'+rules.map(r=>'<details><summary>'+r.title+'</summary><p>'+topicForCountry(r,jurisdiction).note+'</p><div class="refs">'+sourceLinks(r)+'</div></details>').join('')+'</div>');
  $('bookNotice').textContent=countryNotice(jurisdiction)+' Подбор по словам не устанавливает факт нарушения.';
 };
-$('privacy').onclick=()=>alertBox('Обработка данных','<div class="info"><p>Это открытая тестовая версия; для работы не требуется аккаунт. Хостинг может вести технические журналы запросов (например IP-адрес, время и запрошенный адрес). Настройки и автономная копия хранятся в браузере.</p><p>Текст обрабатывается в этой вкладке. Приложение не сохраняет его в своей базе, не отправляет на сервер для анализа и не подаёт жалобу за вас.</p><p>Основной каталог и расширенный справочник названий работают локально после загрузки файлов приложения. Только после включения онлайн-поиска в текущей вкладке название или УНП и варианты запроса отправляются в ЕГР, МНС или открытый справочник «Цифровой паспорт». Если вы отдельно подключили DaData с персональным ключом, запрос передаётся также этому сервису; ключ хранится только в памяти вкладки. Эти сервисы могут вести журналы запросов. Остальные поля и текст жалобы туда не передаются. Ссылки на внешние сайты открываются по вашему нажатию.</p><p>Диктовку выполняет браузер. Он может передавать звук внешнему сервису распознавания. Для чувствительной информации используйте ручной ввод.</p><p>Погодные эффекты включаются отдельно в настройках. По согласию передаются название города или округлённые координаты Open-Meteo; описание жалобы туда не передаётся. Реакция снега и воды на наклон включается отдельной кнопкой; данные датчика обрабатываются только на устройстве до закрытия страницы. При обновлении страницы введённые данные могут потеряться. Кнопка «Очистить данные» удаляет текст из формы, но копии в буфере обмена и скачанных файлах останутся на устройстве.</p></div>');
+$('privacy').onclick=()=>alertBox('Обработка данных','<div class="info"><p>Это открытая тестовая версия; для работы не требуется аккаунт. Хостинг может вести технические журналы запросов (например IP-адрес, время и запрошенный адрес). Настройки и автономная копия хранятся в браузере.</p><p>Текст обрабатывается в этой вкладке. Приложение не сохраняет его в своей базе, не отправляет на сервер для анализа и не подаёт жалобу за вас. Нарисованная подпись тоже остаётся в памяти вкладки; её изображение включается только в выбранный вами экспорт DOCX или PDF.</p><p>Основной каталог и расширенный справочник названий работают локально после загрузки файлов приложения. Только после включения онлайн-поиска в текущей вкладке название или УНП и варианты запроса отправляются в ЕГР, МНС или открытый справочник «Цифровой паспорт». Если вы отдельно подключили DaData с персональным ключом, запрос передаётся также этому сервису; ключ хранится только в памяти вкладки. Эти сервисы могут вести журналы запросов. Остальные поля и текст жалобы туда не передаются. Ссылки на внешние сайты открываются по вашему нажатию.</p><p>Диктовку выполняет браузер. Он может передавать звук внешнему сервису распознавания. Для чувствительной информации используйте ручной ввод.</p><p>Погодные эффекты включаются отдельно в настройках. По согласию передаются название города или округлённые координаты Open-Meteo; описание жалобы туда не передаётся. Реакция снега и воды на наклон включается отдельной кнопкой; данные датчика обрабатываются только на устройстве до закрытия страницы. При обновлении страницы введённые данные могут потеряться. Кнопка «Очистить данные» удаляет текст из формы, но копии в буфере обмена и скачанных файлах останутся на устройстве.</p></div>');
 function show(n,first=false){
  $('toast').hidden=true;step=n;maxStep=Math.max(maxStep,n);
  for(let i=1;i<=3;i++)$('s'+i).hidden=i!==n;
@@ -90,6 +90,7 @@ function addEvent(value=''){
  return el
 }
 function reset(){
+ window.complaintSignature?.reset();
  window.resetEmployer?.();
  document.querySelectorAll('#s1 input:not([type=checkbox]),#s1 textarea,#s2 input:not([type=checkbox]),#s2 textarea,#s3 input,#s3 textarea').forEach(el=>{el.value=''});$('dest').selectedIndex=0;
  $('otherWrap').hidden=true;$('printDoc').replaceChildren();$('summary').replaceChildren();$('events').replaceChildren();$('results').replaceChildren();$('content').replaceChildren();$('urgent').replaceChildren();
@@ -196,6 +197,7 @@ function compose(){
  proof:read('proof'),wish:read('wish'),dest:read('dest'),other:read('other'),name:read('name'),address:read('address')});
 }
 function updateChecks(){
+ window.complaintSignature?.sync();
  const text=read('letter'),gaps=[...new Set(text.match(/\[(ФИО|адрес места жительства или пребывания|название организации|адресат)\]/g)||[])];
  $('check').textContent=gaps.length?'Перед подачей заполните '+gaps.join(', ')+'.':'Сверьте реквизиты, дату и подпись перед подачей.';
  $('shareDoc').disabled=$('save').disabled=$('print').disabled=$('copy').disabled=!text;
@@ -213,14 +215,14 @@ $('regen').onclick=()=>{if(!edited)setLetter();else alertBox('Собрать п�
  if(!edited)setLetter();else $('old').hidden=prevDraft===compose()
 });
 $('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText(read('letter'));notify('Текст скопирован')}
- catch{$('letter').focus();$('letter').select();try{if(document.execCommand('copy'))return notify('Текст скопирован')}catch{}notify('Текст выделен. Выберите «Копировать» на устройстве.')}
+ try{await navigator.clipboard.writeText(read('letter'));notify(window.complaintSignature?.get(read('letter'))?'Текст скопирован без изображения подписи. Используйте DOCX или PDF.':'Текст скопирован')}
+ catch{$('letter').focus();$('letter').select();try{if(document.execCommand('copy'))return notify(window.complaintSignature?.get(read('letter'))?'Текст скопирован без изображения подписи. Используйте DOCX или PDF.':'Текст скопирован')}catch{}notify('Текст выделен. Выберите «Копировать» на устройстве.')}
 };
-$('print').onclick=()=>{$('printDoc').textContent=read('letter');window.print()};
+$('print').onclick=async()=>{const text=read('letter');if(window.complaintSignature)await window.complaintSignature.renderPrint($('printDoc'),text);else $('printDoc').textContent=text;window.print()};
 window.onafterprint=()=>$('printDoc').replaceChildren();
-$('save').onclick=()=>{const url=URL.createObjectURL(buildDocx(read('letter'))),a=document.createElement('a');a.href=url;a.download='Жалоба.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
+$('save').onclick=()=>{const url=URL.createObjectURL(buildDocx(read('letter'),window.complaintSignature?.get(read('letter')))),a=document.createElement('a');a.href=url;a.download='Жалоба.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
 if(navigator.share&&navigator.canShare&&window.File){
- const docFile=text=>{const blob=buildDocx(text);return new File([blob],'Жалоба.docx',{type:blob.type})};
+ const docFile=text=>{const blob=buildDocx(text,window.complaintSignature?.get(text));return new File([blob],'Жалоба.docx',{type:blob.type})};
  try{$('shareDoc').hidden=!navigator.canShare({files:[docFile('')]})}catch{}
  $('shareDoc').onclick=async()=>{
   if(!read('letter'))return;
@@ -232,7 +234,7 @@ function changeJurisdiction(code){
  if(!allCountries.includes(code))code='';
  if(code===jurisdiction){applyCountryUI();return}
  const apply=()=>{
-  jurisdiction=code;prefWrite('country',code);prior='';selected.clear();detected=[];detectedDetails.clear();edited=false;prevDraft='';maxStep=1;
+  window.complaintSignature?.reset();jurisdiction=code;prefWrite('country',code);prior='';selected.clear();detected=[];detectedDetails.clear();edited=false;prevDraft='';maxStep=1;
   $('letter').value='';$('other').value='';$('dest').value='inspection';$('otherWrap').hidden=true;$('old').hidden=true;
   $('results').replaceChildren();$('urgent').replaceChildren();$('summary').replaceChildren();
   $('warn').textContent='';window.refreshEmployerCountry?.();applyCountryUI();show(1);

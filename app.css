@@ -461,3 +461,23 @@ header>.precipEdges[data-kind=snow]{clip-path:inset(-18px 0 -18px 0)}
 .weatherTiltTile{margin:10px 0 2px;padding:7px 10px 4px;border:1px solid var(--edge);border-radius:11px}
 .precipEdges[data-kind=rain]{clip-path:inset(-13px -18px -18px -18px)}
 header>.precipEdges[data-kind=rain]{clip-path:inset(-13px 0 -18px 0)}
+
+/* Local handwritten-signature control */
+.signatureField{margin:16px 0;padding:14px;border:1px solid var(--edge);border-radius:16px}
+.signatureTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+#signatureStatus{font-size:.82rem;color:var(--muted,#60708c)}
+.signaturePaper{display:flex;width:100%;min-height:78px;align-items:center;justify-content:center;gap:8px;background:#fff;color:#2d4d7e;border:1px dashed #9aaec9;border-radius:12px;cursor:pointer;padding:9px}
+.signaturePaper span{display:flex;align-items:center;gap:7px}.signaturePaper svg{width:20px;height:20px}
+.signaturePaper img{display:block;max-width:100%;max-height:92px;width:auto;height:auto}
+.signatureField .meta{margin:9px 0 0}.signatureField #signatureRemove{margin-top:7px}
+#signatureClose{width:32px;height:32px}
+.signatureBody{padding:16px 22px;overflow:auto;overscroll-behavior:contain}
+.signatureBody p:first-child{margin:0 0 10px}
+#signatureCanvas{display:block;width:100%;height:auto;aspect-ratio:1000/420;background:#fff;border:1px solid #9aaec9;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.signatureTools,.signatureBottom{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-top:8px}
+.signatureBottom{margin-top:0;padding:14px 22px;border-top:1px solid var(--edge);flex-shrink:0;justify-content:flex-end}
+.signatureBottom button{min-height:44px}
+@media(max-width:560px){.signatureBody,.signatureBottom{padding:14px 17px}}
+@media print{#printDoc .printed-signature{display:inline-block!important;max-width:48mm;max-height:15mm;object-fit:contain;vertical-align:middle;break-inside:avoid}}
+:root{--weather-safe-bottom:env(safe-area-inset-bottom,0px)}
+#snowPage{height:100vh;height:100dvh}

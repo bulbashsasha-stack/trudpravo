@@ -39,8 +39,9 @@ const SnowPhysics=(()=>{
  // available capacity, preserving mass except at the two exposed edges.
  function driftBank(depths,gravity,dt,rain){
   const step=clamp(dt,0,.08),gx=clamp(gravity.x,-1,1),gy=clamp(gravity.y,-1,1);
-  const friction=rain?.015:.26*Math.max(.12,gy);
-  const drive=Math.max(0,Math.abs(gx)-friction),fraction=Math.min(.32,drive*step*(rain?2.45:1.55));
+  // Loose surface grains and a thin water film respond to very small tilts.
+  const friction=rain?.003:.012*Math.max(.15,gy);
+  const drive=Math.max(0,Math.abs(gx)-friction),fraction=Math.min(.32,drive*step*(rain?4.7:3.3));
   const escaped=[0,0],max=rain?3.4:7.5,n=depths.length;
   if(fraction>0){
    const sign=Math.sign(gx),start=sign>0?n-1:0,side=sign>0?1:0;
@@ -50,6 +51,94 @@ const SnowPhysics=(()=>{
   // An inverted ledge cannot hold its load. Material peels away progressively.
   if(gy<-.12){const detach=clamp((-gy-.12)*step*(rain?1.8:1.1),0,.22);let loss=0;for(let i=0;i<n;i++){const take=depths[i]*detach;depths[i]-=take;loss+=take}escaped[0]+=loss*(1-gx)*.5;escaped[1]+=loss*(1+gx)*.5}
   return escaped;
+ }
+ // The browser does not expose the physical glass corner radius. Estimate
+ // it from viewport class, aspect ratio and safe areas (never a device ID).
+ function screenRadius(width,height,deviceWidth,deviceHeight,coarse,ios,safe=0){
+  if(!coarse&&!ios)return 0;
+  const short=Math.min(deviceWidth||width,deviceHeight||height),long=Math.max(deviceWidth||width,deviceHeight||height);
+  const rounded=safe>0||(long/Math.max(1,short)>1.95&&short>=350);
+  return rounded?Math.min(width*.24,height*.16,clamp(short*(ios?.112:.063),16,52)):0;
+ }
+ // Bottom boundary of the rounded rectangle. The arc is a real circular
+ // constraint: a grain at the lower corner slides onto the flat floor.
+ function floorY(x,w,h,r){
+  const q=Math.max(0,r-Math.min(x,w-x));
+  return q>0?h-r+Math.sqrt(Math.max(0,r*r-q*q)):h;
+ }
+ function rimPoint(side,path,w,h,r){
+  const straight=h-r,arc=Math.max(0,path-straight),theta=r>0?clamp(arc/r,0,Math.PI/2):0;
+  let x=0,y=clamp(path,0,straight),tx=0,ty=1;
+  if(arc>0&&r>0){x=r*(1-Math.cos(theta));y=straight+r*Math.sin(theta);tx=Math.sin(theta);ty=Math.cos(theta)}
+  if(side){x=w-x;tx=-tx}
+  return {x,y,tx,ty};
+ }
+ function rimLength(h,r){return h-r+r*Math.PI/2}
+ function attachRim(p,side,w,h,r){
+  const x=clamp(side?w-p.x:p.x,0,r),y=clamp(p.y,0,h);
+  const a=r&&y>h-r?Math.acos(clamp(1-x/r,0,1)):0;
+  p.side=side;p.path=y<h-r?y:h-r+r*a;p.speed=clamp(Math.abs(p.vy||0),0,100);
+  return p;
+ }
+ function slideRim(p,w,h,r,g,dt,rain){
+  const step=clamp(dt,0,.08),limit=rimLength(h,r);
+  p.path=clamp(p.path,0,limit);
+  const a=rimPoint(p.side,p.path,w,h,r),along=a.tx*g.x+a.ty*g.y;
+  // Tangential gravity accelerates the material around the curve; bounded
+  // viscous drag prevents exploding velocities at frame-rate changes.
+  const drag=rain?3.2:4.3,accel=rain?760:430;
+  p.speed=clamp(p.speed+(along*accel-p.speed*drag)*step,-(rain?170:85),rain?170:85);
+  p.path=clamp(p.path+p.speed*step,0,limit);
+  const b=rimPoint(p.side,p.path,w,h,r),margin=Math.max(1,p.r||1);
+  p.x=clamp(b.x+(p.side?-margin:margin),margin,w-margin);
+  p.y=Math.min(b.y,floorY(p.x,w,h,r)-margin);
+  if(p.path>=limit-.2&&p.speed>=0)return 'floor';
+  if(p.path<.1&&p.speed<0)return 'gone';
+  // If the device is tilted back towards the interior, leave the straight
+  // side rather than sticking to the rim against gravity.
+  if(p.path<h-r-2&&g.x*(p.side?-1:1)>.055){p.vx=g.x*(rain?150:70);p.vy=p.speed;p.side=null;return 'free'}
+  return 'rim';
+ }
+ function depositFloor(depth,x,w,amount,r,rain){
+  const nx=depth.length,max=rain?11:13,cell=w/nx;
+  if(!nx||w<=0||amount<=0)return;
+  // Accumulation remains inside the flat part; curved-corner particles
+  // reach this point through the separate rim constraint.
+  const j=clamp(Math.floor(clamp(x,r,w-r)/cell),0,nx-1);
+  let residual=amount;
+  for(const [offset,weight] of [[0,.58],[-1,.21],[1,.21]]){
+   const i=clamp(j+offset,0,nx-1),take=Math.min(max-depth[i],amount*weight);
+   depth[i]+=Math.max(0,take);residual-=Math.max(0,take)
+  }
+  if(residual>0)depth[j]=Math.min(max,depth[j]+residual);
+ }
+ function stepFloor(depth,g,dt,rain,w=0,r=0){
+  const step=clamp(dt,0,.08),n=depth.length,max=rain?11:13;
+  // Melt / seep away continuously. A smooth diffusion + conservative
+  // downhill flux gives water a flatter meniscus than granular snow.
+  const decay=Math.exp(-step*(rain?.22:.105)*(g.y<-.08?5:1));
+  for(let i=0;i<n;i++)depth[i]*=decay;
+  const gx=clamp(g.x,-1,1),drive=Math.max(0,Math.abs(gx)-(rain?.002:.009)),frac=Math.min(.38,drive*step*(rain?8:4.6));
+  const sign=Math.sign(gx),start=sign>0?n-1:0;
+  if(frac>0)for(let i=start-sign;i>=0&&i<n;i-=sign){const j=i+sign,take=Math.min(depth[i]*frac,Math.max(0,max-depth[j]));depth[i]-=take;depth[j]+=take}
+  // The actual rounded floor slopes downward toward its flat center.
+  // Relax creeping material downhill on the two corner arcs, even when
+  // the phone is held upright; lateral forcing can counter that motion.
+  if(r>0&&w>0){
+   const cell=w/n;
+   for(let side=0;side<2;side++)for(let j=0;j<n-1&&j*cell<r;j++){
+    const a=side?n-1-j:j,b=side?a-1:a+1,x1=(j+.5)*cell,x2=(j+1.5)*cell;
+    const dy=floorY(x2,w,0,r)-floorY(x1,w,0,r),slope=dy/Math.hypot(cell,dy);
+    const toward=Math.max(0,g.y*slope),transfer=Math.min(depth[a]*toward*step*(rain?6:3.2),Math.max(0,max-depth[b]));
+    depth[a]-=transfer;depth[b]+=transfer;
+   }
+  }
+  // Symmetric pairwise redistribution is stable even when the frame time
+  // is large and conserves all material except the intentional decay.
+  const smooth=Math.min(.22,step*(rain?2.8:.72)),flux=new Float32Array(n-1);
+  for(let i=0;i<n-1;i++)flux[i]=(depth[i]-depth[i+1])*smooth;
+  for(let i=0;i<n;i++)depth[i]=clamp(depth[i]+(i?flux[i-1]:0)-(i<n-1?flux[i]:0),0,max);
+  return depth;
  }
  // Surface of a rounded shoulder, measured outside the actual CSS border.
  function shoulderPoint(radius,angle,depth,grain=0){
@@ -221,7 +310,7 @@ const SnowPhysics=(()=>{
   }
   return {strength:strength*decay,removed:removed/depths.length};
  }
- return {clamp,screenVector,gravityFromOrientation,gravityFromAcceleration,easeVector,moveParticle,driftBank,shoulderPoint,advanceGrain,velocity,shedFraction,removeSnow,growSnow,drainEdge,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake};
+ return {clamp,screenVector,gravityFromOrientation,gravityFromAcceleration,easeVector,moveParticle,driftBank,screenRadius,floorY,rimPoint,rimLength,attachRim,slideRim,depositFloor,stepFloor,shoulderPoint,advanceGrain,velocity,shedFraction,removeSnow,growSnow,drainEdge,snowEdgeFlow,snowOutline,advanceWater,waterOutline,softenSnowShake};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=SnowPhysics;
 
@@ -280,17 +369,18 @@ if(typeof document!=='undefined')(()=>{
  window.mountWeatherTiltSettings=()=>{
   const preview=document.getElementById('weatherPreview');if(!preview||document.getElementById('weatherTiltToggle')){renderSensor();return}
   const tile=document.createElement('div');tile.className='weatherTiltTile';
-  tile.innerHTML='<div class="weatherActions"><button type="button" class="plain blue" id="weatherTiltToggle" aria-pressed="false">Включить наклон</button></div><p class="meta" id="weatherTiltState" role="status">Выключен.</p><p class="meta">Повороты и наклон влияют на снег и воду. Разрешение на датчик запрашивается только после нажатия кнопки; работает локально до закрытия страницы.</p>';
+  tile.innerHTML='<div class="weatherActions"><button type="button" class="plain blue" id="weatherTiltToggle" aria-pressed="false">Включить наклон</button></div><p class="meta" id="weatherTiltState" role="status">Выключен.</p><p class="meta">Даже небольшой наклон смещает снег и воду. У нижнего края они стекают по приближённому скруглению экрана, собираются и постепенно исчезают. Разрешение на датчик запрашивается только после нажатия кнопки; работает локально до закрытия страницы.</p>';
   preview.insertAdjacentElement('afterend',tile);tile.querySelector('button').onclick=toggleSensor;renderSensor()
  };
  const tiltActive=()=>wanted&&reading&&sensorStatus==='on'&&!motion.matches&&!document.hidden;
  function currentGravity(dt,now){
-  if(tiltActive()&&now-lastSample>4500){wanted=false;detachSensor();sensorStatus='unavailable';renderSensor();refresh();return false}
-  SnowPhysics.easeVector(gravity,tiltActive()?targetGravity:{x:0,y:1},dt,.19);return true;
+  // Orientation events may stop while the phone is held still. Retain the
+  // last valid attitude until hidden, disabled, or a new sample arrives.
+  SnowPhysics.easeVector(gravity,tiltActive()?targetGravity:{x:0,y:1},dt,.065);return true;
  }
  let animation=0,last=0;
  let capStates=new WeakMap(), scrollStates=new WeakMap(), waterId=0;
- const pageState={flakes:[],burst:[],caps:[],pending:0,sign:0,lastShake:0,totalShed:0};
+ const pageState={flakes:[],burst:[],caps:[],pending:0,sign:0,lastShake:0,totalShed:0,runoff:[],rim:[],floor:Array(48).fill(0),edgeTime:0};
  const modalState={flakes:[],burst:[],caps:[],pending:0,sign:0,lastShake:0,totalShed:0};
  const targets='header,.card,.tip,.regionBox,#orgPanel,#orgCard,.episode .area,.rule,#summary,#extras,#identity,.weatherBadge';
  const unit=(i,n)=>(((i+1)*(7919+n*1013)+n*1747)%1009)/1009;
@@ -401,13 +491,21 @@ if(typeof document!=='undefined')(()=>{
   drop.style.setProperty('--drop-size',size.toFixed(2)+'px');drop.style.animation='none';track.appendChild(drop);
   s.grains[side].push({node:drop,size,x:tip.x,y:tip.y,vx:0,vy:42,terminal:175,age:0,life:1.1,maxY:Math.min(height+18,tip.y+115),alpha:.93,detached:true,rain:true});return true;
  }
- function updateGrains(s,dt){
+ function updateGrains(s,dt,state){
   for(let side=0;side<2;side++){
    const sign=side===0?1:-1,g={x:gravity.x*sign,y:gravity.y},survivors=[];
    for(const p of s.grains[side]){
     p.age+=dt;if(!p.node.isConnected)continue;
     if(p.rain)SnowPhysics.moveParticle(p,g,dt,p.terminal,0,.24);else{if(!p.detached&&g.y<-.12){p.detached=true;p.vy=-15}SnowPhysics.advanceGrain(p,g,dt);}
-    if(p.age>=p.life||p.y>p.maxY||p.y<-32||p.x<-30||p.x>s.width+16){p.node.remove();continue}
+    if(p.age>=p.life||p.y>p.maxY||p.y<-32||p.x<-30||p.x>s.width+16){
+     // Continue visible detached grains in the page canvas, instead of
+     // fading them artificially halfway down a window.
+     if(state===pageState&&p.detached&&p.y>0&&state.runoff.length<94&&s.local){
+      const x=s.local.x+(side?s.width-p.x:p.x),y=s.local.y+p.y;
+      if(x>=-12&&x<=s.local.w+12&&y>=0&&y<s.local.h+4)state.runoff.push({x,y,vx:p.vx*sign,vy:p.vy,r:p.size*.52,v:p.rain?210:85,alpha:.76,age:0});
+     }
+     p.node.remove();continue
+    }
     const opacity=p.alpha*Math.min(1,p.age/.14,(p.life-p.age)/.34);
     p.node.style.opacity=String(Math.max(0,opacity));p.node.style.transform='translate3d('+(p.x-p.size*.5).toFixed(2)+'px,'+(p.y-p.size*.5).toFixed(2)+'px,0)';survivors.push(p);
    }
@@ -416,7 +514,7 @@ if(typeof document!=='undefined')(()=>{
  }
  function flowEdges(s,height,dt,state){
   if(motion.matches||dt<=0||height<22)return;
-  updateGrains(s,dt);
+  updateGrains(s,dt,state);
   const spill=SnowPhysics.driftBank(s.depth,gravity,dt,kind==='rain');
   if(kind==='rain'){
    for(let side=0;side<2;side++){
@@ -474,6 +572,7 @@ if(typeof document!=='undefined')(()=>{
     for(let i=0;i<s.depth.length;i++)s.depth[i]=kind==='rain'?Math.min(3.4,s.depth[i]+dt*gravity.y*(.20+unit(i,8)*.25)):Math.min(5.5+unit(i,6)*2,growSnow(s.depth[i],dt*gravity.y,unit(i,9)));
    }
    const y=r.top-origin.top;
+   s.local={x:r.left-origin.left,y,w,h};
    if(y>=-r.height&&y<h+3&&r.right-origin.left>0&&r.left-origin.left<w)flowEdges(s,r.height,dt,state);
    else if(s.grains.some(list=>list.length)){for(const list of s.grains)for(const p of list)p.node.remove();s.grains=[[],[]]}
    paintCap(s);
@@ -516,6 +615,89 @@ if(typeof document!=='undefined')(()=>{
   canvas.dataset.snowReleased=String(state.totalShed);
   canvas.dataset.snowMass=String(Math.round(removedTotal));
  }
+ let edgeGeometry=null;
+ function edgeRadius(w,h){
+  if(edgeGeometry?.w===w&&edgeGeometry?.h===h&&edgeGeometry?.angle===sensorAngle())return edgeGeometry.radius;
+  const coarse=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+  const ios=/iPhone|iPod|iPad/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const safe=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--weather-safe-bottom'))||0;
+  const radius=SnowPhysics.screenRadius(w,h,screen.width,screen.height,coarse,ios,safe);edgeGeometry={w,h,angle:sensorAngle(),radius};return radius;
+ }
+ function catchEdge(p,ox,oy,w,h,r,rain,state){
+  const margin=Math.max(1,p.r),offLeft=p.x<margin&&p.x<=ox,offRight=p.x>w-margin&&p.x>=ox;
+  const bottom=p.y>=SnowPhysics.floorY(clamp(p.x,0,w),w,h,r)-margin&&p.y>=oy;
+  if(!(bottom||offLeft||offRight))return false;
+  if(bottom&&p.x>=r&&p.x<=w-r){
+   SnowPhysics.depositFloor(state.floor,p.x,w,rain?Math.max(1.0,p.r*2.6):Math.max(1.1,p.r*1.6),r,rain);
+  }else if(state.rim.length<70){
+   const side=offRight||(!offLeft&&p.x>w/2)?1:0;
+   SnowPhysics.attachRim(p,side,w,h,r);p.along=true;p.age=0;state.rim.push(p);
+  }
+  return true;
+ }
+ function drawFloor(ctx,state,w,h,r,dark,rain,dt,now){
+  const floor=state.floor;
+  SnowPhysics.stepFloor(floor,gravity,dt,rain,w,r);
+  // A tiny amount of screen-edge accumulation remains in the falling CSS
+  // snow mode too; it represents flakes arriving from outside the viewport.
+  if(!tiltActive()&&!rain&&dt>0&&state.edgeTime>0.65){state.edgeTime=0;SnowPhysics.depositFloor(floor,random(r,w-r),w,random(1.1,2.1),r,false)}
+  state.edgeTime+=dt;
+  const cell=w/floor.length,base=x=>SnowPhysics.floorY(x,w,h,r),top=i=>base((i+.5)*cell)-floor[i];
+  const at=x=>{const t=clamp(x/cell-.5,0,floor.length-1),i=Math.floor(t),j=Math.min(floor.length-1,i+1);return floor[i]+(floor[j]-floor[i])*(t-i)};
+  const mass=floor.reduce((a,b)=>a+b,0);
+  if(mass>.12){
+   ctx.save();ctx.beginPath();
+   // Sample the identical circular base for both boundaries. This avoids
+   // drawing an artificial outline where the reservoir is empty.
+   const steps=Math.max(28,Math.ceil(w/3)),points=Array.from({length:steps+1},(_,i)=>i*w/steps);
+   for(const [i,x] of points.entries()){const y=base(x);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
+   for(let i=points.length-1;i>=0;i--){const x=points[i];ctx.lineTo(x,base(x)-at(x))}ctx.closePath();
+   const grad=ctx.createLinearGradient(0,h-Math.max(13,r),0,h);
+   if(rain){grad.addColorStop(0,dark?'#d9f4ffa6':'#b9efffc2');grad.addColorStop(1,dark?'#75c0e0a6':'#75b8dfa1')}else{grad.addColorStop(0,'#ffffffea');grad.addColorStop(1,dark?'#c5d9edf0':'#c0d8f0ed')}
+   ctx.fillStyle=grad;ctx.fill();ctx.clip();
+   // A narrow bright meniscus and granular irregularities in the snow.
+   ctx.strokeStyle=rain?'#f0fcffe0':'#ffffffdf';ctx.lineWidth=rain?.8:1.1;ctx.beginPath();
+   let started=false;
+   for(const x of points){const d=at(x),y=base(x)-d+.45;if(d<.12){started=false;continue}if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y)}ctx.stroke();
+   if(!rain){ctx.fillStyle=dark?'#f9fcffcf':'#f5fbffcf';for(let i=0;i<floor.length;i++){if(floor[i]<1)continue;const x=(i+.5)*cell,y=top(i)+Math.min(floor[i]*.4,1.8);ctx.beginPath();ctx.arc(x,y,.75+(i%3)*.32,0,tau);ctx.fill()}}
+   ctx.restore();
+  }
+  let weighted=0;for(let i=0;i<floor.length;i++)weighted+=(i+.5)*floor[i];
+  page.dataset.edgeMass=mass.toFixed(3);
+  page.dataset.edgeCenter=(mass>0?weighted/mass/floor.length:.5).toFixed(3);
+  page.dataset.edgeRadius=r.toFixed(1);
+  page.dataset.edgeRunoff=String(state.rim.length+state.runoff.length);
+ }
+ function drawEdgeParticles(ctx,state,w,h,r,dark,rain,dt){
+  const drawDrop=p=>{
+   ctx.globalAlpha=Math.min(.86,p.alpha??.76);
+   ctx.beginPath();ctx.fillStyle=rain?(dark?'#ceedff':'#8fc2e2'):(dark?'#f8fcff':'#eaf5ff');ctx.strokeStyle=ctx.fillStyle;
+   if(rain){ctx.lineWidth=Math.max(.7,p.r*.7);ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-(p.vx||0)*.021,p.y-(p.vy||40)*.021);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.8,p.r*.58),0,tau);ctx.fill()}
+   else{ctx.arc(p.x,p.y,Math.max(.8,p.r),0,tau);ctx.fill()}ctx.globalAlpha=1;
+  };
+  const still=motion.matches;
+  if(still)return;
+  const survivors=[];
+  for(const p of state.runoff){
+   const ox=p.x,oy=p.y;p.age+=dt;
+   SnowPhysics.moveParticle(p,gravity,dt,p.v||85,0,rain?.12:.23);
+   if(catchEdge(p,ox,oy,w,h,r,rain,state))continue;
+   if(p.age>20||p.y<-22||p.x<-20||p.x>w+20||p.y>h+18)continue;
+   drawDrop(p);survivors.push(p)
+  }
+  state.runoff=survivors;
+  const edge=[];
+  for(const p of state.rim){
+   p.age+=dt;const previousX=p.x,previousY=p.y;
+   const result=SnowPhysics.slideRim(p,w,h,r,gravity,dt,rain);
+   p.vx=dt>0?(p.x-previousX)/dt:0;p.vy=dt>0?(p.y-previousY)/dt:0;
+   if(result==='floor'){SnowPhysics.depositFloor(state.floor,p.x,w,rain?Math.max(1.2,p.r*3):Math.max(1.2,p.r*1.8),r,rain);continue}
+   if(result==='free'){if(state.runoff.length<94)state.runoff.push(p);continue}
+   if(result==='gone'||p.age>22)continue;
+   drawDrop(p);edge.push(p)
+  }
+  state.rim=edge;
+ }
  function draw(canvas,state,now,dt){
   if(canvas.hidden)return;
   const {width:w,height:h}=canvas.getBoundingClientRect();
@@ -526,6 +708,7 @@ if(typeof document!=='undefined')(()=>{
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const dark=document.documentElement.dataset.theme==='dark';
   const rain=kind==='rain';
+  const isPage=state===pageState,r=isPage?edgeRadius(w,h):0;
   const caps=surfaces(canvas,state,w,h,dt);
   const still=motion.matches;
   if(!still){
@@ -540,7 +723,7 @@ if(typeof document!=='undefined')(()=>{
    if(!still){
     const oldY=f.y,oldX=f.x;
     if(tiltActive())SnowPhysics.moveParticle(f,gravity,dt,f.v,rain?f.drift*.32:Math.sin(now*.001+f.phase)*f.drift*.4,rain?.17:.38);
-    else{f.vx=rain?f.drift:Math.sin(now*.001+f.phase)*f.drift;f.vy=f.v;f.y+=f.v*dt;f.x=wrap(f.x+f.vx*dt+10,w+20)-10;}
+    else{f.vx=rain?f.drift:Math.sin(now*.001+f.phase)*f.drift;f.vy=f.v;f.y+=f.v*dt;f.x+=f.vx*dt;}
     // Land on the nearest visible rim crossed by a falling particle.
     let hit=null,hitX=0;
     if(f.y>oldY)for(const c of caps){const crossY=c.y-1;if(oldY>=crossY||f.y<crossY)continue;const crossX=oldX+(f.x-oldX)*(crossY-oldY)/(f.y-oldY);if(crossX>=c.x&&crossX<=c.x+c.width&&(!hit||c.y<hit.y)){hit=c;hitX=crossX}}
@@ -551,7 +734,8 @@ if(typeof document!=='undefined')(()=>{
       for(let j=0;j<2;j++)state.burst.push({x:f.x,y:hit.y+1,vx:random(-36,36),vy:random(-55,-20),g:random(140,225),radius:random(.65,1.2),alpha:.48,life:.45,age:0});
      }
      f=state.flakes[i]=newFlake(w,h);
-    }else if(f.y>h+24||f.y<-26||f.x<-26||f.x>w+26)f=state.flakes[i]=newFlake(w,h)
+    }else if(isPage&&catchEdge(f,oldX,oldY,w,h,r,rain,state))f=state.flakes[i]=newFlake(w,h);
+    else if(f.y>h+24||f.y<-26||f.x<-26||f.x>w+26)f=state.flakes[i]=newFlake(w,h)
    }
    ctx.globalAlpha=dark?f.alpha:f.alpha*.68;
    ctx.beginPath();if(rain){ctx.lineWidth=f.r*1.25;ctx.moveTo(f.x,f.y);const norm=Math.max(1,Math.hypot(f.vx,f.vy));ctx.lineTo(f.x+f.vx/norm*f.length,f.y+f.vy/norm*f.length);ctx.stroke()}else{ctx.arc(f.x,f.y,f.r,0,tau);ctx.fill()}
@@ -569,13 +753,15 @@ if(typeof document!=='undefined')(()=>{
    state.burst=survivors
   }
   ctx.globalAlpha=1;
+  if(isPage&&!still){drawEdgeParticles(ctx,state,w,h,r,dark,rain,dt);drawFloor(ctx,state,w,h,r,dark,rain,dt,now)}
   canvas.dataset.snowDepth=(caps.length?caps.reduce((a,c)=>a+capAverage(c),0)/caps.length:0).toFixed(2);
   canvas.dataset.snowParticles=String(state.burst.length);
   canvas.dataset.snowReleased=String(state.totalShed);
  }
  function tick(now){
   animation=0;
-  if(kind==='none'||document.hidden||motion.matches)return;
+  if(kind==='none'||document.hidden)return;
+  if(motion.matches){refresh();return}
   if(now-last>27){
    const dt=clamp(last?(now-last)/1000:0,0,.08);
    if(!currentGravity(dt,now))return;
@@ -583,13 +769,15 @@ if(typeof document!=='undefined')(()=>{
   }
   animation=requestAnimationFrame(tick)
  }
- function resetState(state){state.flakes=[];state.burst=[];state.caps=[];state.pending=0;state.totalShed=0;state.lastShake=0}
+ function resetState(state){state.flakes=[];state.burst=[];state.caps=[];state.pending=0;state.totalShed=0;state.lastShake=0;if(state.floor){state.floor.fill(0);state.rim=[];state.runoff=[];state.edgeTime=0}}
 
  function refresh(){
+  edgeGeometry=null;
   if(animation){cancelAnimationFrame(animation);animation=0}
   const next=particleMode();
   if(next!==kind){clearCaps();resetState(pageState);resetState(modalState);scrollStates=new WeakMap();kind=next;lastPageScroll=document.scrollingElement?.scrollTop||0}
   const active=kind!=='none'&&!document.hidden;
+  if(motion.matches&&(wanted||sensorStatus==='requesting')){generation++;wanted=false;detachSensor();sensorStatus='off'}
   syncSensor(active);
   page.hidden=!active;inside.hidden=!active||!modal.open;
   // Only free snow belongs to the CSS layer; drops that actually spill from
@@ -598,7 +786,7 @@ if(typeof document!=='undefined')(()=>{
   ambientModal.hidden=!active||kind!=='snow'||!modal.open||tiltActive();
   if(!active)return;
   updateAmbient(ambientPage);updateAmbient(ambientModal);
-  if(motion.matches){pageState.burst=[];modalState.burst=[];pageState.pending=0;modalState.pending=0;document.querySelectorAll(".precipRunoff,.precipRainDrop").forEach(el=>el.remove())}
+  if(motion.matches){pageState.burst=[];modalState.burst=[];pageState.rim=[];pageState.runoff=[];pageState.floor.fill(0);pageState.pending=0;modalState.pending=0;document.querySelectorAll(".precipRunoff,.precipRainDrop").forEach(el=>el.remove())}
   last=performance.now();
   draw(page,pageState,last,0);draw(inside,modalState,last,0);
   if(!motion.matches)animation=requestAnimationFrame(tick)
@@ -626,6 +814,7 @@ if(typeof document!=='undefined')(()=>{
  document.addEventListener('scroll',recordScroll,{passive:true,capture:true});
  document.addEventListener('visibilitychange',refresh);
  window.addEventListener('resize',refresh,{passive:true});
+ window.visualViewport?.addEventListener('resize',refresh,{passive:true});
  motion.addEventListener?.('change',()=>{if(motion.matches){generation++;wanted=false;detachSensor();sensorStatus='off'}refresh()});
  new MutationObserver(refresh).observe(modal,{attributes:true,attributeFilter:['open']});
  refresh()

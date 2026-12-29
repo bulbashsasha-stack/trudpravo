@@ -21,3 +21,37 @@ assert.ok(grain.detached);
 let p={x:0,y:0,vx:0,vy:0};for(let i=0;i<400;i++){S.moveParticle(p,{x:1,y:0},.04,100);assert.ok(Math.hypot(p.vx,p.vy)<=110)}assert.ok(p.vx>99);
 for(let i=0;i<50;i++)S.moveParticle(p,{x:-1,y:0},.04,100);assert.ok(p.vx<-90);
 console.log('weather tilt: vectors, bounds, transport conservation/mirroring, exterior grains, drag and reversal passed');
+const sum=a=>a.reduce((s,n)=>s+n,0);
+for(const [w,h,dw,dh,coarse,ios,safe,round] of [[390,844,390,844,true,true,34,true],[375,667,375,667,true,true,0,false],[844,390,390,844,true,true,21,true],[1280,720,1280,720,false,false,0,false],[412,915,412,915,true,false,0,true]]){
+ const r=S.screenRadius(w,h,dw,dh,coarse,ios,safe);assert.equal(r>0,round);assert.ok(r<=Math.min(w,h)*.24);
+ near(S.floorY(w/2,w,h,r),h);near(S.floorY(0,w,h,r),h-r);near(S.floorY(w,w,h,r),h-r);
+ if(r)for(let t=0;t<=Math.PI/2;t+=.01){const p=S.rimPoint(0,h-r+r*t,w,h,r);near(Math.hypot(p.x-r,p.y-(h-r)),r);near(p.y,S.floorY(p.x,w,h,r));const q=S.rimPoint(1,h-r+r*t,w,h,r);near(p.x+q.x,w);near(p.y,q.y)}
+}
+for(const rain of [true,false]){
+ const w=390,h=844,r=43.7;let p={x:1,y:h-r-20,vy:40,r:1};S.attachRim(p,0,w,h,r);
+ let done=false;for(let i=0;i<900;i++){const result=S.slideRim(p,w,h,r,{x:0,y:1},.033,rain);assert.ok(p.y<=S.floorY(p.x,w,h,r));if(result==='floor'){done=true;break}}
+ assert.ok(done,'grain reaches bottom from left rounded corner');
+ const left=Array(48).fill(0),right=Array(48).fill(0);
+ S.depositFloor(left,w/2,w,6,r,rain);for(let i=0;i<48;i++)right[i]=left[47-i];
+ const mass=sum(left);
+ // Smallest practical incline: two degrees in the screen plane.
+ const g={x:Math.sin(2*Math.PI/180),y:Math.cos(2*Math.PI/180)};
+ const center=a=>a.reduce((s,v,i)=>s+i*v,0)/sum(a);
+ const initial=center(left);
+ for(let i=0;i<150;i++){S.stepFloor(left,g,.033,rain);S.stepFloor(right,{x:-g.x,y:g.y},.033,rain);assert.ok(left.every(x=>Number.isFinite(x)&&x>=0&&x<=13))}
+ assert.ok(center(left)>initial+.15,'small tilt must visibly shift pool');assert.ok(center(right)<47-initial-.15);
+ assert.ok(sum(left)<mass&&sum(left)>0,'drains/melts gradually');
+ for(let i=0;i<150;i++)S.stepFloor(left,{x:-g.x,y:g.y},.033,rain);
+ assert.ok(center(left)<initial+.12,'reversing tilt reverses transport');
+ const bank=[2,2,2,2,2,2];let escaped=0;
+ for(let i=0;i<180;i++)escaped+=S.driftBank(bank,g,.033,rain)[1];
+ assert.ok(escaped>0.1,'even small tilt releases material from ledges');
+ for(let i=0;i<1200;i++)S.stepFloor(left,{x:0,y:1},.033,rain);
+ assert.ok(sum(left)<.04,'old accumulation drains away');
+}
+console.log('Rounded screens, corner sliding, two-degree slope, reversal and melt/drain passed');
+for(const rain of [true,false]){
+ const d=Array(48).fill(0);d[0]=6;let old=d.reduce((s,v,i)=>s+i*v,0)/sum(d);
+ for(let i=0;i<70;i++)S.stepFloor(d,{x:0,y:1},.033,rain,390,44);
+ assert.ok(d.reduce((s,v,i)=>s+i*v,0)/sum(d)>old+.5,'corner material descends toward flat floor');
+}

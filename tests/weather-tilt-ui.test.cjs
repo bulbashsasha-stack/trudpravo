@@ -13,7 +13,7 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jso
    const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
    await context.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:')?route.continue():route.abort());
    const page=await context.newPage();page.on('pageerror',err=>errors.push(err.message));
-   await page.addInitScript(({permission,provide})=>{window.motionCalls=0;if(!provide){Object.defineProperty(window,'DeviceOrientationEvent',{value:undefined});Object.defineProperty(window,'DeviceMotionEvent',{value:undefined});return}Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=>{motionCalls++;return permission},configurable:true})},{permission,provide});
+   await page.addInitScript(({permission,provide})=>{window.motionCalls=0;let seed=123456;Math.random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};if(!provide){Object.defineProperty(window,'DeviceOrientationEvent',{value:undefined});Object.defineProperty(window,'DeviceMotionEvent',{value:undefined});return}Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=>{motionCalls++;return permission},configurable:true})},{permission,provide});
    await page.goto('http://127.0.0.1:'+server.address().port+'/');
    await page.locator('#settings').click();await page.locator('#weatherTiltToggle').waitFor();
    await page.locator('#weatherPreview').selectOption('snow');
@@ -30,8 +30,24 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jso
  await emit(page,45,-55);
  await page.waitForTimeout(300);
  assert.ok(Number.isFinite(Number(await page.locator('#snowPage').getAttribute('data-snow-depth'))));
+ // A stationary phone may stop emitting orientation events: no 4.5-second
+ // timeout after the first valid measurement.
+ await emit(page,55,35);await page.waitForTimeout(5100);await status(page,'on');
+ assert.ok(Number(await page.locator('#snowPage').getAttribute('data-edge-radius'))>20);
+ await page.locator('#accept').click();
+ await page.waitForFunction(()=>Number(document.getElementById('snowPage').dataset.edgeMass)>.4,{},{timeout:19000});
+ await page.screenshot({path:'/tmp/trudpravo-snow-edge.png'});
+ await page.locator('#settings').click();await page.locator('#weatherTiltToggle').waitFor();
+
  await page.locator('#weatherPreview').selectOption('rain');await emit(page,30,-60);
  await page.locator('.precipEdges[data-kind=rain]').first().waitFor({state:'attached'});
+ await page.locator('#accept').click(); // leave settings to inspect the visible bottom edge
+ await page.waitForFunction(()=>Number(document.getElementById('snowPage').dataset.edgeMass)>.35,{},{timeout:20000});
+ await page.waitForTimeout(1400);
+ const firstMass=Number(await page.locator('#snowPage').getAttribute('data-edge-mass'));
+ assert.ok(firstMass>0);await page.screenshot({path:'/tmp/trudpravo-rain-edge.png'});
+ await page.locator('#settings').click();await page.locator('#weatherTiltToggle').waitFor();
+
  assert.equal(await page.evaluate(()=>motionCalls),1);
  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});await status(page,'paused');
  assert.equal(await page.locator('#snowPage').evaluate(el=>el.hidden),true);
@@ -39,7 +55,7 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jso
  await page.locator('#weatherTiltToggle').click();await status(page,'off');
  await page.locator('#weatherPreview').selectOption('snow');assert.equal(await page.locator('body>.snowAmbient').evaluate(el=>el.hidden),false);
  await page.locator('#weatherTiltToggle').click();await status(page,'waiting');await emit(page,40,50);await status(page,'on');
- await page.emulateMedia({reducedMotion:'reduce'});await status(page,'off');assert.equal(await page.locator('#weatherTiltToggle').isDisabled(),true);
+ await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);await status(page,'off');assert.equal(await page.locator('#weatherTiltToggle').isDisabled(),true);
  await context.close();
  ({page,context}=await setup('denied'));await page.locator('#weatherTiltToggle').click();await status(page,'denied');await emit(page,45,45);await status(page,'denied');assert.equal(await page.evaluate(()=>motionCalls),1);await context.close();
  ({page,context}=await setup('granted',false));await page.locator('#weatherTiltToggle').click();await status(page,'unavailable');assert.equal(await page.evaluate(()=>motionCalls),0);await context.close();

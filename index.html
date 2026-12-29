@@ -13,15 +13,15 @@
 <link rel="manifest" href="app.webmanifest">
 <title>ТрудПраво — помощник работника</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app.css?v=041">
+<link rel="stylesheet" href="app.css?v=042">
 <script defer src="rules.js?v=041"></script>
 <script defer src="preferences.js?v=041"></script>
-<script defer src="export.js?v=031"></script><script defer src="app.js?v=041"></script>
+<script defer src="export.js?v=042"></script><script defer src="app.js?v=042"></script><script defer src="signature.js?v=042"></script>
 <script defer src="organizations.js?v=041"></script>
 <script defer src="company-ui.js?v=041"></script>
 <script defer src="submission.js?v=041"></script>
 <script defer src="weather.js?v=041"></script>
-<script defer src="snow.js?v=041"></script>
+<script defer src="snow.js?v=042"></script>
 <script defer src="offline.js?v=041"></script>
 </head>
 <body>
@@ -85,6 +85,12 @@
 <div class="label"><label for="letter">Текст жалобы</label><button class="plain blue small" id="regen"><i data-icon="rotate"></i>Собрать заново</button></div>
 <p class="notice" id="old" hidden>Данные изменились. Сохраните ручные правки перед повторной сборкой.</p>
 <textarea id="letter" rows="18" spellcheck="true"></textarea>
+<div class="signatureField" aria-labelledby="signatureLabel">
+<div class="signatureTitle"><strong id="signatureLabel">Подпись</strong><span id="signatureStatus" role="status">Не поставлена</span></div>
+<button type="button" class="signaturePaper" id="signatureOpen" aria-label="Поставить подпись"><img id="signatureImage" alt="Ваша нарисованная подпись" hidden><span id="signaturePrompt"><i data-icon="edit"></i>Нажмите, чтобы расписаться</span></button>
+<button type="button" class="plain blue small" id="signatureRemove" hidden>Удалить подпись</button>
+<p class="meta">Изображение подписи добавится в DOCX и PDF. Это не электронная цифровая подпись (ЭЦП); проверьте требования адресата. При изменении текста подпись нужно поставить заново.</p>
+</div>
 <p id="check" class="meta"></p>
 <div class="actions export"><button class="secondary" id="copy"><i data-icon="copy"></i>Скопировать</button><button class="primary" id="save"><i data-icon="download"></i>Скачать DOCX</button></div>
 <button class="secondary full" style="margin-top:10px" id="shareDoc" hidden><i data-icon="share"></i>Поделиться документом</button>
@@ -100,8 +106,12 @@
 <button class="privacy" id="privacy"><i data-icon="lock"></i><span>Как защищены ваши данные</span></button>
 </aside>
 </div>
-<footer><span>ТрудПраво · 0.4.1</span><button class="plain" id="clear"><i data-icon="trash"></i>Очистить данные</button></footer>
+<footer><span>ТрудПраво · 0.4.2</span><button class="plain" id="clear"><i data-icon="trash"></i>Очистить данные</button></footer>
 </main>
 <dialog id="modal" aria-labelledby="modalHead"><div class="modalTop"><h2 id="modalHead"></h2><button id="close" class="plain" aria-label="Закрыть"><i data-icon="x"></i></button></div><div id="content"></div><div id="modalBtns"></div></dialog>
-<canvas id="snowPage" class="snowLayer" aria-hidden="true" hidden></canvas><div id="toast" role="status" hidden></div><div id="printDoc"></div>
+<dialog id="signatureDialog" aria-labelledby="signatureHeading">
+<div class="modalTop"><h2 id="signatureHeading">Ваша подпись</h2><button class="plain" id="signatureClose" type="button" aria-label="Закрыть"><i data-icon="x"></i></button></div>
+<div class="signatureBody"><p>Распишитесь пальцем или мышью на белом поле.</p><canvas id="signatureCanvas" width="1000" height="420" aria-label="Поле для рисования подписи"></canvas><div class="signatureTools"><button type="button" class="plain blue" id="signatureUndo">Отменить штрих</button><button type="button" class="plain" id="signatureClear">Очистить</button></div><p class="meta">Подпись остаётся в памяти этой вкладки и не отправляется на сервер.</p></div>
+<div class="signatureBottom"><button class="secondary" type="button" id="signatureCancel">Отмена</button><button class="primary" type="button" id="signatureConfirm" disabled>Готово</button></div>
+</dialog><canvas id="snowPage" class="snowLayer" aria-hidden="true" hidden></canvas><div id="toast" role="status" hidden></div><div id="printDoc"></div>
 </body></html>
